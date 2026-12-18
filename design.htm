@@ -1,0 +1,1179 @@
+<!DOCTYPE html><html lang="ko"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>나의 비밀 화원 — 나의 성장 기록</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#000000',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1C1B1B',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#5F5E5E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E5E2E1',
+        'light-on-secondary-container': '#1C1B1B',
+        'light-tertiary': '#313030',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#F1EDEC',
+        'light-on-tertiary-container': '#1C1B1B',
+        'light-error': '#1C1B1B',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#E5E2E1',
+        'light-on-error-container': '#1C1B1B',
+        'light-background': '#F7F3F2',
+        'light-on-background': '#1C1B1B',
+        'light-surface': '#FDF8F8',
+        'light-surface-dim': '#DDD9D8',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F7F3F2',
+        'light-surface-container': '#F1EDEC',
+        'light-surface-container-high': '#EBE7E6',
+        'light-surface-container-highest': '#E5E2E1',
+        'light-on-surface': '#1C1B1B',
+        'light-surface-variant': '#E0E3E3',
+        'light-on-surface-variant': '#444748',
+        'light-outline': '#1C1B1B',
+        'light-outline-variant': '#C4C7C7',
+        'light-inverse-surface': '#1C1B1B',
+        'light-inverse-on-surface': '#FFFFFF',
+        'light-inverse-primary': '#C8C6C5',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#C8C6C5',
+        'dark-on-primary': '#313030',
+        'dark-primary-container': '#1A1A1A',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#C9C6C5',
+        'dark-on-secondary': '#313030',
+        'dark-secondary-container': '#474646',
+        'dark-on-secondary-container': '#FFFFFF',
+        'dark-tertiary': '#CAC6C4',
+        'dark-on-tertiary': '#31302F',
+        'dark-tertiary-container': '#1B1A19',
+        'dark-on-tertiary-container': '#FFFFFF',
+        'dark-error': '#E5E2E1',
+        'dark-on-error': '#1C1B1B',
+        'dark-error-container': '#313030',
+        'dark-on-error-container': '#FFFFFF',
+        'dark-background': '#141313',
+        'dark-on-background': '#E5E2E1',
+        'dark-surface': '#141313',
+        'dark-surface-dim': '#141313',
+        'dark-surface-bright': '#3A3939',
+        'dark-surface-container-lowest': '#0E0E0E',
+        'dark-surface-container-low': '#1C1B1B',
+        'dark-surface-container': '#201F1F',
+        'dark-surface-container-high': '#2B2A2A',
+        'dark-surface-container-highest': '#353434',
+        'dark-on-surface': '#E5E2E1',
+        'dark-surface-variant': '#444748',
+        'dark-on-surface-variant': '#C4C7C7',
+        'dark-outline': '#8E9192',
+        'dark-outline-variant': '#444748',
+        'dark-inverse-surface': '#E5E2E1',
+        'dark-inverse-on-surface': '#313030',
+        'dark-inverse-primary': '#5F5E5E',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Playfair"', 'sans-serif'],
+        'headline': ['"Playfair"', 'sans-serif'],
+        'title': ['"Poppins"', 'sans-serif'],
+        'body': ['"Poppins"', 'sans-serif'],
+        'label': ['"Poppins"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '140ms',
+        'surface-enter': '280ms',
+        'door-open': '700ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'door-open': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'door-open': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    /* Sketchbook paper & Korean handwritten accent */
+    .sketch-hand {
+      font-family: "Gaegu", "Poppins", sans-serif;
+    }
+    .paper-lines {
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 31px,
+        rgba(28, 27, 27, 0.05) 32px
+      );
+    }
+    .torn-edge-top {
+      clip-path: polygon(
+        0% 8px, 3% 2px, 6% 7px, 10% 1px, 14% 6px, 18% 2px, 23% 8px, 28% 3px,
+        33% 7px, 38% 1px, 43% 6px, 48% 2px, 53% 8px, 58% 3px, 63% 7px, 68% 1px,
+        73% 6px, 78% 2px, 83% 8px, 88% 3px, 93% 7px, 97% 2px, 100% 7px,
+        100% 100%, 0% 100%
+      );
+    }
+
+    /* SVG hand-drawn styles & animations */
+    .sketch-stroke {
+      fill: #FFFFFF;
+      stroke: #1C1B1B;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sketch-line {
+      fill: none;
+      stroke: #1C1B1B;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .sketch-ink {
+      fill: #1C1B1B;
+      stroke: none;
+    }
+    .sketch-thin {
+      stroke-width: 1.35;
+    }
+
+    @keyframes critter-hop {
+      0% { transform: translateY(0) scale(1, 1); }
+      20% { transform: translateY(2px) scale(1.1, 0.88); }
+      50% { transform: translateY(-18px) scale(0.95, 1.08); }
+      75% { transform: translateY(0) scale(1.06, 0.92); }
+      100% { transform: translateY(0) scale(1, 1); }
+    }
+    .is-hopping {
+      animation: critter-hop 0.58s cubic-bezier(0.3, 0.7, 0.4, 1);
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+    }
+
+    @keyframes water-drop {
+      0% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+      30% { opacity: 1; }
+      100% { opacity: 0; transform: translate(-22px, 26px) scale(1); }
+    }
+    .watering-active .drop-1 { animation: water-drop 0.65s ease-in infinite; }
+    .watering-active .drop-2 { animation: water-drop 0.65s ease-in 0.2s infinite; }
+    .watering-active .drop-3 { animation: water-drop 0.65s ease-in 0.4s infinite; }
+
+    @keyframes stickman-tilt {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-10deg) translateX(-4px); }
+    }
+    .watering-active .stickman-body {
+      animation: stickman-tilt 0.7s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: 50% 100%;
+    }
+
+    @keyframes float-gentle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .float-slow {
+      animation: float-gentle 3.6s ease-in-out infinite;
+    }
+
+    @keyframes flutter {
+      0%, 100% { transform: scaleX(1) translateY(0); }
+      50% { transform: scaleX(0.72) translateY(-3px); }
+    }
+    .butterfly-wing {
+      animation: flutter 0.9s ease-in-out infinite;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    /* Wardrobe doors overlay */
+    .wardrobe-door {
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .wardrobe-open .door-left {
+      transform: translateX(-100%);
+    }
+    .wardrobe-open .door-right {
+      transform: translateX(100%);
+    }
+
+    dialog::backdrop {
+      background: rgba(28, 27, 27, 0.45);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased selection:bg-light-primary selection:text-light-on-primary">
+
+  <!-- Outer Desk Frame -->
+  <div class="min-h-[1024px] w-full py-gutter-lg px-gutter-md flex items-center justify-center" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Notebook Sheet Container -->
+    <div class="relative w-full max-w-[1220px] flex items-stretch">
+
+      <!-- Main Torn White Notebook Page -->
+      <main class="relative flex-1 bg-light-surface-container-lowest border-2 border-light-outline rounded-md shadow-[6px_6px_0_#1C1B1B] overflow-hidden flex flex-col">
+
+        <!-- Left Spiral Binding Column + Paper -->
+        <div class="flex flex-1">
+          <!-- Spiral Rings Gutter -->
+          <aside aria-hidden="true" class="w-12 shrink-0 border-r border-light-outline-variant bg-light-surface-container-low flex flex-col justify-between py-gutter-lg items-center select-none">
+            <div class="flex flex-col gap-gutter-md w-full items-center" id="spiral-rings">
+              <!-- Generated by JS or static 16 rings -->
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+              <div class="w-7 h-3 rounded-full border-2 border-light-outline bg-light-background -ml-3 shadow-[1px_1px_0_#1C1B1B]"></div>
+            </div>
+          </aside>
+
+          <!-- Notebook Content Canvas -->
+          <div class="flex-1 flex flex-col paper-lines relative">
+
+            <!-- Top Header Bar -->
+            <header class="px-gutter-lg pt-gutter-md pb-gutter-sm border-b-2 border-light-outline flex items-center justify-between gap-gutter-md bg-light-surface-container-lowest">
+              <!-- Title & Sprout -->
+              <div class="flex items-center gap-gutter-md">
+                <div>
+                  <div class="flex items-center gap-gutter-sm">
+                    <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface tracking-tight">나의 비밀 화원</h1>
+                    <!-- Hand-drawn sprout SVG -->
+                    <svg width="28" height="28" viewBox="0 0 36 36" aria-hidden="true">
+                      <path class="sketch-line" d="M18 30 C18 22 18 16 18 12"></path>
+                      <path class="sketch-stroke" d="M18 18 C11 16 8 10 12 7 C16 5 18 12 18 18 Z"></path>
+                      <path class="sketch-stroke" d="M18 15 C24 11 29 12 28 17 C27 21 20 19 18 15 Z"></path>
+                      <path class="sketch-line sketch-thin" d="M8 30 Q18 28 28 30"></path>
+                    </svg>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant sketch-hand">나의 성장 기록</p>
+                </div>
+              </div>
+
+              <!-- Center Interactive Cloud (Diary & AI Weather) -->
+              <button type="button" id="cloud-diary-trigger" class="group flex items-center gap-gutter-md px-gutter-md py-gutter-xs rounded-lg hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change text-left" aria-label="구름을 눌러 일기 쓰기">
+                <div class="flex items-center gap-gutter-xs text-light-on-surface-variant">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm sketch-hand">구름을 눌러<br>일기 쓰기 ↘</span>
+                </div>
+                <div class="float-slow">
+                  <svg id="weather-cloud-svg" width="96" height="58" viewBox="0 0 110 68" aria-hidden="true">
+                    <!-- Sun rays behind cloud -->
+                    <g id="weather-sun-group">
+                      <circle class="sketch-stroke" cx="82" cy="22" r="10"></circle>
+                      <path class="sketch-line sketch-thin" d="M82 6 V10 M94 11 L91 14 M98 22 H94 M93 33 L90 30 M71 11 L74 14"></path>
+                    </g>
+                    <!-- Cloud body -->
+                    <path class="sketch-stroke" d="M26 42 C16 42 12 34 16 26 C18 20 26 18 32 21 C36 12 48 10 58 15 C66 13 76 19 76 28 C83 29 86 38 80 42 Z"></path>
+                    <!-- Raindrops / wind dashes -->
+                    <g id="weather-rain-group">
+                      <path class="sketch-line sketch-thin" d="M28 47 L25 54 M38 48 L35 56 M48 47 L45 55 M58 48 L55 56 M68 47 L65 54"></path>
+                    </g>
+                  </svg>
+                </div>
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">오늘의 날씨</span>
+                  <span id="weather-label" data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">맑음 뒤 선선한 바람</span>
+                </div>
+              </button>
+
+              <!-- Right Header Controls: Profile, Wardrobe Replay, Keyhole -->
+              <div class="flex items-center gap-gutter-sm">
+                <!-- COMPONENT: button-secondary -->
+                <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" id="replay-wardrobe-btn" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[2px_2px_0_#1C1B1B] hover:bg-light-surface-container transition-transform duration-state-change ease-state-change">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">door_sliding</span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">장롱 문 열기</span>
+                </button>
+
+                <!-- Profile Avatar -->
+                <button type="button" id="profile-btn" aria-label="내 프로필 및 AI 목표 설정" class="w-10 h-10 rounded-full border-2 border-light-outline bg-light-surface-container-lowest flex items-center justify-center shadow-[2px_2px_0_#1C1B1B] hover:bg-light-surface-container">
+                  <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true">
+                    <circle class="sketch-stroke" cx="16" cy="12" r="6"></circle>
+                    <path class="sketch-line" d="M7 27 C8 21 24 21 25 27"></path>
+                    <circle class="sketch-ink" cx="14" cy="11.5" r="1"></circle>
+                    <circle class="sketch-ink" cx="18" cy="11.5" r="1"></circle>
+                    <path class="sketch-line sketch-thin" d="M14 14.5 Q16 16 18 14.5"></path>
+                  </svg>
+                </button>
+
+                <!-- Keyhole / Lock button -->
+                <button type="button" id="keyhole-btn" aria-label="비밀 화원 잠그기" class="w-10 h-10 rounded-full border-2 border-light-outline bg-light-surface-container-lowest flex items-center justify-center shadow-[2px_2px_0_#1C1B1B] hover:bg-light-surface-container">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">key</span>
+                </button>
+              </div>
+            </header>
+
+            <!-- Interactive Garden SVG World -->
+            <section aria-label="비밀 화원 캔버스" class="relative flex-1 px-gutter-lg py-gutter-md flex flex-col justify-between">
+
+              <!-- Top Sub-row: Masking Tape Note + Overall Growth Trigger -->
+              <div class="flex items-center justify-between gap-gutter-md z-10">
+                <!-- Masking Tape Sketch Note -->
+                <div class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs bg-light-surface-container-low border-2 border-light-outline rounded-sm shadow-[2px_2px_0_#1C1B1B] -rotate-1">
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">push_pin</span>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface sketch-hand">가지·꽃·동물을 눌러 상호작용해 보세요!</span>
+                </div>
+
+                <!-- Overall Growth Rate Link -->
+                <button type="button" id="growth-summary-btn" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest border-2 border-light-outline shadow-[2px_2px_0_#1C1B1B] hover:bg-light-surface-container transition-transform duration-state-change ease-state-change">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">전체 성장률 보기 (<span id="overall-pct" class="font-mono tabular-nums">59%</span>)</span>
+                  <span class="material-symbols-outlined text-body-md" aria-hidden="true">north_east</span>
+                </button>
+              </div>
+
+              <!-- Central Illustrated Garden Stage -->
+              <div class="relative w-full my-auto py-gutter-xs" id="garden-stage">
+                <svg id="garden-svg" viewBox="0 0 1060 560" class="w-full h-auto select-none" role="img" aria-label="인생 목표 나무, 취미 꽃밭, 동물 친구들과 자원 가계부가 있는 흑백 화원">
+                  <defs>
+                    <!-- Cross-hatch shading pattern -->
+                    <pattern id="pencil-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+                      <line x1="0" y1="0" x2="0" y2="5" stroke="#1C1B1B" stroke-width="1" opacity="0.28"></line>
+                    </pattern>
+                    <!-- 3-frame hand-drawn line boil filters -->
+                    <filter id="boil-0" x="-5%" y="-5%" width="110%" height="110%">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="2" result="n"></feTurbulence>
+                      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+                    </filter>
+                    <filter id="boil-1" x="-5%" y="-5%" width="110%" height="110%">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="9" result="n"></feTurbulence>
+                      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+                    </filter>
+                    <filter id="boil-2" x="-5%" y="-5%" width="110%" height="110%">
+                      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="17" result="n"></feTurbulence>
+                      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"></feDisplacementMap>
+                    </filter>
+                  </defs>
+
+                  <!-- Decorative Sketch Stars & Vines -->
+                  <g class="sketch-line sketch-thin" opacity="0.7">
+                    <path d="M58 95 L63 82 L68 95 L81 100 L68 105 L63 118 L58 105 L45 100 Z"></path>
+                    <path d="M980 120 L984 111 L988 120 L997 124 L988 128 L984 137 L980 128 L971 124 Z"></path>
+                    <path d="M930 55 C965 55 995 75 1005 110"></path>
+                    <path d="M955 58 C950 48 960 44 965 54 M982 74 C988 64 996 70 988 80"></path>
+                  </g>
+
+                  <!-- Ground Horizon & Grass Tufts -->
+                  <g id="ground-layer">
+                    <path class="sketch-line" d="M24 495 Q220 487 420 493 T820 490 T1036 495"></path>
+                    <path class="sketch-line sketch-thin" d="M40 495 l3 -11 M46 495 l1 -14 M52 495 l-2 -9"></path>
+                    <path class="sketch-line sketch-thin" d="M340 492 l2 -10 M346 492 l-1 -13 M352 492 l3 -8"></path>
+                    <path class="sketch-line sketch-thin" d="M740 492 l2 -10 M746 492 l0 -13 M752 492 l-2 -9"></path>
+                    <ellipse class="sketch-stroke sketch-thin" cx="155" cy="510" rx="9" ry="4"></ellipse>
+                    <ellipse class="sketch-stroke sketch-thin" cx="620" cy="514" rx="7" ry="3.5"></ellipse>
+                  </g>
+
+                  <!-- CENTERPIECE: LIFE GOAL TREE -->
+                  <g id="life-tree">
+                    <!-- Tree Trunk & Roots -->
+                    <path class="sketch-stroke" d="M492 492 C480 465 486 410 494 345 C496 300 486 260 472 230 L496 226 C508 250 518 275 524 275 C532 275 544 242 558 212 L578 218 C562 252 552 292 552 342 C554 405 562 465 578 492 C552 498 518 498 492 492 Z"></path>
+                    <path class="sketch-stroke" d="M492 492 C480 465 486 410 494 345 C496 300 486 260 472 230 L496 226 C508 250 518 275 524 275 C532 275 544 242 558 212 L578 218 C562 252 552 292 552 342 C554 405 562 465 578 492 Z" fill="url(#pencil-hatch)" stroke="none"></path>
+                    <!-- Roots spreading -->
+                    <path class="sketch-line" d="M494 480 C465 492 430 498 398 496 M574 482 C605 494 640 499 670 496 M524 472 C522 486 516 496 508 502 M542 472 C546 486 552 496 560 502"></path>
+                    <!-- Bark texture lines -->
+                    <path class="sketch-line sketch-thin" d="M512 310 C510 340 512 370 508 400 M536 320 C538 350 536 385 540 415 M522 420 C520 440 522 455 520 468"></path>
+
+                    <!-- Left & Right Branches -->
+                    <!-- Branch 1: Bottom Left (80%) -->
+                    <path class="sketch-stroke" d="M494 335 C445 322 395 305 345 312 C385 322 440 336 492 350 Z"></path>
+                    <!-- Branch 2: Mid Left (100% - with flower) -->
+                    <path class="sketch-stroke" d="M490 285 C430 250 360 220 295 215 C345 232 420 264 490 302 Z"></path>
+                    <!-- Branch 3: Top Left (50%) -->
+                    <path class="sketch-stroke" d="M484 235 C450 185 415 145 375 118 C405 148 442 192 476 242 Z"></path>
+                    <!-- Top Crown Branches -->
+                    <path class="sketch-stroke" d="M518 270 C505 205 490 145 470 95 C490 145 508 205 528 270 Z"></path>
+                    <path class="sketch-stroke" d="M542 260 C556 195 572 135 595 92 C578 140 562 200 552 262 Z"></path>
+                    <!-- Branch 4: Top Right (65%) -->
+                    <path class="sketch-stroke" d="M562 232 C610 190 660 160 715 148 C662 172 612 204 566 246 Z"></path>
+                    <!-- Branch 5: Mid Right (20%) -->
+                    <path class="sketch-stroke" d="M554 282 C618 268 682 256 742 264 C682 272 618 282 554 298 Z"></path>
+                    <!-- Branch 6: Bottom Right (40%) -->
+                    <path class="sketch-stroke" d="M552 330 C612 332 670 338 722 356 C668 346 610 342 552 344 Z"></path>
+
+                    <!-- Leaves & Blossoms on Tree -->
+                    <g id="tree-foliage">
+                      <!-- Branch 2 Bloom (100%) -->
+                      <g transform="translate(345, 218)">
+                        <circle class="sketch-stroke" cx="0" cy="-9" r="5"></circle>
+                        <circle class="sketch-stroke" cx="9" cy="-2" r="5"></circle>
+                        <circle class="sketch-stroke" cx="5" cy="8" r="5"></circle>
+                        <circle class="sketch-stroke" cx="-6" cy="8" r="5"></circle>
+                        <circle class="sketch-stroke" cx="-9" cy="-2" r="5"></circle>
+                        <circle class="sketch-ink" cx="0" cy="1" r="3.5"></circle>
+                      </g>
+                      <!-- Fruit / Buds -->
+                      <circle class="sketch-stroke" cx="395" cy="340" r="9"></circle>
+                      <path class="sketch-line sketch-thin" d="M395 331 V325"></path>
+                      <circle class="sketch-stroke" cx="435" cy="162" r="8"></circle>
+                      <circle class="sketch-stroke" cx="635" cy="212" r="6"></circle>
+                      <!-- Scattered leaves -->
+                      <path class="sketch-stroke" d="M370 115 C362 100 375 90 385 102 C382 114 374 118 370 115 Z"></path>
+                      <path class="sketch-stroke" d="M468 92 C460 76 472 66 482 78 C479 90 472 95 468 92 Z"></path>
+                      <path class="sketch-stroke" d="M595 90 C596 74 610 72 612 86 C606 94 598 95 595 90 Z"></path>
+                      <path class="sketch-stroke" d="M715 148 C726 135 738 142 730 155 C720 158 715 152 715 148 Z"></path>
+                      <path class="sketch-stroke" d="M742 264 C755 256 764 266 754 274 C745 274 742 268 742 264 Z"></path>
+                      <path class="sketch-stroke" d="M722 356 C735 350 742 362 732 368 C724 366 722 360 722 356 Z"></path>
+                    </g>
+
+                    <!-- Hanging Life Goal Sign on Trunk (Clickable) -->
+                    <g id="life-goal-sign" class="cursor-pointer group" role="button" tabindex="0" aria-label="인생 목표 설정 및 AI 추천 시간 보기">
+                      <path class="sketch-line" d="M525 342 L475 385 M525 342 L575 385"></path>
+                      <circle class="sketch-stroke" cx="525" cy="342" r="4"></circle>
+                      <rect class="sketch-stroke group-hover:fill-light-surface-container" x="442" y="382" width="166" height="58" rx="4" transform="rotate(-2 525 411)"></rect>
+                      <text x="525" y="406" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface font-bold">인생 목표:</text>
+                      <text id="main-goal-text" x="525" y="427" text-anchor="middle" class="font-body text-body-md fill-light-on-surface font-semibold">내 방 독립 &amp; 작가 데뷔</text>
+                    </g>
+                  </g>
+
+                  <!-- 6 NUMBERED SUB-GOAL BANNERS (Interactive) -->
+                  <g id="branch-banners" class="cursor-pointer">
+                    <!-- 1. 보증금 모으기 (80%) -->
+                    <g class="goal-banner" data-goal-id="1" role="button" tabindex="0">
+                      <path class="sketch-stroke" d="M210 315 H328 V355 H210 L220 335 Z"></path>
+                      <text x="272" y="333" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">1. 보증금 모으기</text>
+                      <text x="272" y="349" text-anchor="middle" class="font-mono text-mono-md fill-light-on-surface-variant" data-pct-for="1">(80%)</text>
+                    </g>
+                    <!-- 2. 시놉시스 완성 (100%) -->
+                    <g class="goal-banner" data-goal-id="2" role="button" tabindex="0">
+                      <path class="sketch-stroke" d="M160 220 H308 V260 H160 L170 240 Z"></path>
+                      <text x="236" y="238" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">2. 시놉시스 완성</text>
+                      <text x="236" y="254" text-anchor="middle" class="font-mono text-mono-md fill-light-on-surface-variant" data-pct-for="2">(100% · 만개)</text>
+                    </g>
+                    <!-- 3. 주 3회 습작 (50%) -->
+                    <g class="goal-banner" data-goal-id="3" role="button" tabindex="0">
+                      <path class="sketch-stroke" d="M242 128 H372 V168 H242 L252 148 Z"></path>
+                      <text x="310" y="146" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">3. 주 3회 습작</text>
+                      <text x="310" y="162" text-anchor="middle" class="font-mono text-mono-md fill-light-on-surface-variant" data-pct-for="3">(50%)</text>
+                    </g>
+                    <!-- 4. 독립 자금 저축 (65%) -->
+                    <g class="goal-banner" data-goal-id="4" role="button" tabindex="0">
+                      <path class="sketch-stroke" d="M676 144 H844 L834 164 L844 184 H676 Z"></path>
+                      <text x="758" y="168" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">4. 독립 자금 저축 <tspan class="font-mono" data-pct-for="4">(65%)</tspan></text>
+                    </g>
+                    <!-- 5. 출판사 투고 (20%) -->
+                    <g class="goal-banner" data-goal-id="5" role="button" tabindex="0">
+                      <path class="sketch-stroke" d="M726 232 H882 L872 252 L882 272 H726 Z"></path>
+                      <text x="802" y="256" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">5. 출판사 투고 <tspan class="font-mono" data-pct-for="5">(20%)</tspan></text>
+                    </g>
+                    <!-- 6. 포트폴리오 (40%) -->
+                    <g class="goal-banner" data-goal-id="6" role="button" tabindex="0">
+                      <path class="sketch-stroke" d="M716 322 H872 L862 342 L872 362 H716 Z"></path>
+                      <text x="792" y="346" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">6. 포트폴리오 <tspan class="font-mono" data-pct-for="6">(40%)</tspan></text>
+                    </g>
+                  </g>
+
+                  <!-- HOBBIES AS FLOWERS (Bottom Left & Right) -->
+                  <g id="hobby-flowers" class="cursor-pointer">
+                    <!-- Hobby 1: 독서 (만개) in pot + butterflies -->
+                    <g class="hobby-item" data-hobby-id="reading" role="button" tabindex="0">
+                      <!-- Wooden sign -->
+                      <rect class="sketch-stroke" x="62" y="395" width="76" height="44" rx="3" transform="rotate(-4 100 417)"></rect>
+                      <path class="sketch-line" d="M98 440 L96 495 M104 440 L102 495"></path>
+                      <text x="100" y="414" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">독서</text>
+                      <text x="100" y="431" text-anchor="middle" class="font-body text-body-sm fill-light-on-surface-variant" data-hobby-stage="reading">(만개)</text>
+                      <!-- Flower Pot & Blooming Daisy -->
+                      <path class="sketch-stroke" d="M168 448 H212 L206 494 H174 Z"></path>
+                      <rect class="sketch-stroke" x="164" y="440" width="52" height="10" rx="2"></rect>
+                      <path class="sketch-line" d="M190 440 V385"></path>
+                      <path class="sketch-stroke" d="M190 422 C178 416 176 408 184 408 C188 410 190 416 190 422 Z"></path>
+                      <path class="sketch-stroke" d="M190 415 C202 410 205 402 197 402 C192 404 190 410 190 415 Z"></path>
+                      <!-- Petals -->
+                      <g transform="translate(190, 376)">
+                        <ellipse class="sketch-stroke" cx="0" cy="-14" rx="5" ry="9"></ellipse>
+                        <ellipse class="sketch-stroke" cx="12" cy="-7" rx="5" ry="9" transform="rotate(60 12 -7)"></ellipse>
+                        <ellipse class="sketch-stroke" cx="12" cy="7" rx="5" ry="9" transform="rotate(120 12 7)"></ellipse>
+                        <ellipse class="sketch-stroke" cx="0" cy="14" rx="5" ry="9"></ellipse>
+                        <ellipse class="sketch-stroke" cx="-12" cy="7" rx="5" ry="9" transform="rotate(60 -12 7)"></ellipse>
+                        <ellipse class="sketch-stroke" cx="-12" cy="-7" rx="5" ry="9" transform="rotate(120 -12 -7)"></ellipse>
+                        <circle class="sketch-stroke" cx="0" cy="0" r="6" fill="#E5E2E1"></circle>
+                      </g>
+                    </g>
+
+                    <!-- Hobby 2: 기타 연습 (새싹) -->
+                    <g class="hobby-item" data-hobby-id="guitar" role="button" tabindex="0">
+                      <rect class="sketch-stroke" x="234" y="405" width="84" height="44" rx="3"></rect>
+                      <path class="sketch-line" d="M273 449 V494 M279 449 V494"></path>
+                      <text x="276" y="424" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">기타 연습</text>
+                      <text x="276" y="441" text-anchor="middle" class="font-body text-body-sm fill-light-on-surface-variant" data-hobby-stage="guitar">(새싹)</text>
+                      <!-- Sprout -->
+                      <path class="sketch-line" d="M276 494 V470"></path>
+                      <path class="sketch-stroke" d="M276 476 C264 470 264 462 272 464 C275 466 276 472 276 476 Z"></path>
+                      <path class="sketch-stroke" d="M276 474 C288 468 288 460 280 462 C277 464 276 470 276 474 Z"></path>
+                    </g>
+
+                    <!-- Hobby 3: 산책/러닝 (꽃봉오리) -->
+                    <g class="hobby-item" data-hobby-id="running" role="button" tabindex="0">
+                      <rect class="sketch-stroke" x="330" y="408" width="90" height="44" rx="3" transform="rotate(-3 375 430)"></rect>
+                      <path class="sketch-line" d="M372 452 V494 M378 452 V494"></path>
+                      <text x="375" y="426" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">산책/러닝</text>
+                      <text x="375" y="443" text-anchor="middle" class="font-body text-body-sm fill-light-on-surface-variant" data-hobby-stage="running">(꽃봉오리)</text>
+                      <!-- Budding stem -->
+                      <path class="sketch-line" d="M352 494 V466"></path>
+                      <path class="sketch-stroke" d="M352 466 C346 456 352 450 358 456 C360 462 356 466 352 466 Z"></path>
+                    </g>
+
+                    <!-- Hobby 4: 드로잉 (줄기) -->
+                    <g class="hobby-item" data-hobby-id="drawing" role="button" tabindex="0">
+                      <rect class="sketch-stroke" x="786" y="402" width="84" height="44" rx="3" transform="rotate(-4 828 424)"></rect>
+                      <path class="sketch-line" d="M824 446 V492 M830 446 V492"></path>
+                      <text x="828" y="420" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface">드로잉</text>
+                      <text x="828" y="437" text-anchor="middle" class="font-body text-body-sm fill-light-on-surface-variant" data-hobby-stage="drawing">(줄기)</text>
+                      <!-- Growing stem + bud -->
+                      <path class="sketch-line" d="M742 492 C742 462 746 435 748 416"></path>
+                      <path class="sketch-stroke" d="M745 458 C734 452 732 444 740 446 Z"></path>
+                      <path class="sketch-stroke" d="M746 446 C756 440 760 432 752 434 Z"></path>
+                      <path class="sketch-stroke" d="M748 416 C740 404 748 396 755 404 C758 412 752 416 748 416 Z"></path>
+                    </g>
+                  </g>
+
+                  <!-- STICKMAN WATERING (졸라맨 물주기) -->
+                  <g id="stickman-group" transform="translate(18, 0)" class="cursor-pointer" role="button" tabindex="0" aria-label="졸라맨: 기록하고 물주기">
+                    <g class="stickman-body">
+                      <!-- Head -->
+                      <circle class="sketch-stroke" cx="655" cy="368" r="14"></circle>
+                      <!-- Eyes (tracked) -->
+                      <circle class="sketch-ink critter-pupil" data-cx="651" data-cy="367" cx="651" cy="367" r="1.8"></circle>
+                      <circle class="sketch-ink critter-pupil" data-cx="659" data-cy="367" cx="659" cy="367" r="1.8"></circle>
+                      <path class="sketch-line sketch-thin" d="M652 373 Q655 376 658 373"></path>
+                      <!-- Body & Limbs -->
+                      <path class="sketch-line" d="M655 382 L655 434"></path>
+                      <path class="sketch-line" d="M655 434 L642 478 L636 480 M655 434 L668 478 L674 480"></path>
+                      <!-- Arms holding watering can -->
+                      <path class="sketch-line" d="M655 398 L634 408 L624 414 M655 398 L674 412 L660 422"></path>
+                      <!-- Watering Can -->
+                      <path class="sketch-stroke" d="M604 404 H628 L632 426 H600 Z"></path>
+                      <path class="sketch-line" d="M602 412 L582 402 L580 408"></path>
+                      <path class="sketch-line" d="M628 408 C636 408 636 420 630 422"></path>
+                      <!-- Water drops -->
+                      <g class="sketch-line sketch-thin" opacity="0.85">
+                        <circle class="drop-1" cx="574" cy="410" r="1.5"></circle>
+                        <circle class="drop-2" cx="568" cy="416" r="1.5"></circle>
+                        <circle class="drop-3" cx="578" cy="418" r="1.5"></circle>
+                      </g>
+                    </g>
+                    <!-- Label pointer -->
+                    <text x="690" y="388" class="font-label text-label-sm fill-light-on-surface-variant">↙ 기록하고 물주기!</text>
+                  </g>
+
+                  <!-- INTERACTIVE CRITTERS LAYER (Line Boil + Eye Tracking + Click to Hop) -->
+                  <g id="critters-boil-layer" filter="url(#boil-0)">
+                    <!-- Bird on Branch -->
+                    <g class="critter cursor-pointer" data-critter="bird" data-says="짹! 오늘 목표도 한 걸음씩!" role="button" tabindex="0">
+                      <g class="critter-hop-wrap">
+                        <path class="sketch-line" d="M614 195 L614 203 M622 195 L622 203"></path>
+                        <path class="sketch-stroke" d="M598 182 C594 166 608 158 620 162 C630 165 632 178 624 188 C616 194 602 192 598 182 Z"></path>
+                        <path class="sketch-stroke" d="M598 182 L586 176 L595 186 Z"></path>
+                        <path class="sketch-stroke" d="M629 169 L638 171 L629 175 Z"></path>
+                        <circle class="sketch-ink critter-pupil" data-cx="622" data-cy="168" cx="622" cy="168" r="2.2"></circle>
+                        <!-- Music note -->
+                        <path class="sketch-line sketch-thin" d="M642 152 V138 L652 135 V148"></path>
+                        <circle class="sketch-ink" cx="639" cy="152" r="3"></circle>
+                      </g>
+                    </g>
+
+                    <!-- Butterflies near Blooming Flower -->
+                    <g class="critter cursor-pointer" data-critter="butterfly" data-says="팔랑팔랑~ 꽃이 활짝 피었어요!" role="button" tabindex="0">
+                      <g class="critter-hop-wrap">
+                        <g class="butterfly-wing" transform="translate(154, 340)">
+                          <path class="sketch-stroke" d="M0 0 C-10 -10 -14 -2 -4 3 C-12 7 -8 14 0 6 Z"></path>
+                          <path class="sketch-stroke" d="M0 0 C10 -10 14 -2 4 3 C12 7 8 14 0 6 Z"></path>
+                        </g>
+                        <g class="butterfly-wing" transform="translate(226, 344)">
+                          <path class="sketch-stroke" d="M0 0 C-8 -8 -12 -1 -3 2 C-10 6 -6 12 0 5 Z"></path>
+                          <path class="sketch-stroke" d="M0 0 C8 -8 12 -1 3 2 C10 6 6 12 0 5 Z"></path>
+                        </g>
+                      </g>
+                    </g>
+
+                    <!-- Rabbit 1 (left of roots) -->
+                    <g class="critter cursor-pointer" data-critter="rabbit" data-says="깡총! 나무가 쑥쑥 자라고 있어!" role="button" tabindex="0">
+                      <g class="critter-hop-wrap">
+                        <ellipse class="sketch-stroke" cx="445" cy="482" rx="13" ry="10"></ellipse>
+                        <circle class="sketch-stroke" cx="450" cy="468" r="8"></circle>
+                        <ellipse class="sketch-stroke" cx="447" cy="456" rx="2.5" ry="7" transform="rotate(-10 447 456)"></ellipse>
+                        <ellipse class="sketch-stroke" cx="453" cy="456" rx="2.5" ry="7" transform="rotate(10 453 456)"></ellipse>
+                        <circle class="sketch-ink critter-pupil" data-cx="453" data-cy="467" cx="453" cy="467" r="1.6"></circle>
+                      </g>
+                    </g>
+
+                    <!-- Squirrel (center roots) -->
+                    <g class="critter cursor-pointer" data-critter="squirrel" data-says="도토리만큼 알찬 하루네요!" role="button" tabindex="0">
+                      <g class="critter-hop-wrap">
+                        <path class="sketch-stroke" d="M518 492 C504 492 500 474 510 468 C516 464 522 472 518 482 Z"></path>
+                        <ellipse class="sketch-stroke" cx="526" cy="484" rx="9" ry="11"></ellipse>
+                        <circle class="sketch-stroke" cx="528" cy="470" r="7"></circle>
+                        <circle class="sketch-ink critter-pupil" data-cx="530" data-cy="469" cx="530" cy="469" r="1.6"></circle>
+                      </g>
+                    </g>
+
+                    <!-- Hedgehog (right roots) -->
+                    <g class="critter cursor-pointer" data-critter="hedgehog" data-says="스르륵... 오늘의 물주기 최고!" role="button" tabindex="0">
+                      <g class="critter-hop-wrap">
+                        <path class="sketch-stroke" d="M578 488 C578 470 598 466 610 476 C616 482 612 490 600 490 H578 Z"></path>
+                        <path class="sketch-line sketch-thin" d="M582 474 L578 468 M588 470 L586 464 M595 470 L595 464 M602 472 L604 466"></path>
+                        <circle class="sketch-ink critter-pupil" data-cx="607" data-cy="481" cx="607" cy="481" r="1.6"></circle>
+                      </g>
+                    </g>
+                  </g>
+
+                  <!-- CORNER RESOURCE / LEDGER (자원 / 가계부) -->
+                  <g id="ledger-corner" class="cursor-pointer group" role="button" tabindex="0" aria-label="자원 및 가계부 열기">
+                    <!-- Stone Pedestal -->
+                    <rect class="sketch-stroke group-hover:fill-light-surface-container" x="888" y="472" width="132" height="34" rx="3"></rect>
+                    <text x="954" y="494" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface font-bold">자원 · 가계부</text>
+                    <!-- Piggy Bank -->
+                    <ellipse class="sketch-stroke" cx="924" cy="452" rx="22" ry="16"></ellipse>
+                    <circle class="sketch-stroke" cx="904" cy="452" r="5"></circle>
+                    <path class="sketch-stroke" d="M916 437 L920 430 L926 436 Z"></path>
+                    <path class="sketch-line" d="M912 466 V472 M934 466 V472"></path>
+                    <path class="sketch-line" d="M918 442 H928"></path>
+                    <circle class="sketch-ink" cx="912" cy="449" r="1.6"></circle>
+                    <!-- Coin Pouch -->
+                    <path class="sketch-stroke" d="M962 470 C954 456 960 444 974 442 C988 444 994 456 986 470 Z"></path>
+                    <path class="sketch-stroke" d="M968 442 L964 434 H984 L980 442 Z"></path>
+                    <text x="974" y="460" text-anchor="middle" class="font-mono text-label-sm fill-light-on-surface">₩</text>
+                    <!-- Label above -->
+                    <text x="954" y="405" text-anchor="middle" class="font-label text-label-sm fill-light-on-surface font-bold">자원 / 가계부</text>
+                    <text x="954" y="421" text-anchor="middle" class="font-body text-body-sm fill-light-on-surface-variant">(저금통 &amp; 주머니)</text>
+                  </g>
+                </svg>
+
+                <!-- Speech Bubble Overlay for Critters -->
+                <div id="critter-bubble" hidden class="pointer-events-none absolute z-20 px-gutter-md py-gutter-xs rounded-lg bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[3px_3px_0_#1C1B1B] font-label text-label-sm whitespace-nowrap -translate-x-1/2 -translate-y-full">
+                  <span id="critter-bubble-text">안녕!</span>
+                </div>
+              </div>
+
+              <!-- Bottom Quick Action Bar (Accessibility & Direct Logging) -->
+              <footer class="pt-gutter-sm border-t border-light-outline-variant flex flex-wrap items-center justify-between gap-gutter-md">
+                <div class="flex items-center gap-gutter-md">
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+                    총 노력 시간: <strong class="font-mono text-light-on-surface tabular-nums" id="total-hours">142.5시간</strong> · 방문한 친구들: <strong class="font-mono text-light-on-surface tabular-nums">5마리</strong>
+                  </span>
+                </div>
+                <div class="flex items-center gap-gutter-sm">
+                  <!-- COMPONENT: button-with-icon -->
+                  <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" id="quick-diary-btn" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[2px_2px_0_#1C1B1B] hover:bg-light-surface-container transition-transform duration-state-change ease-state-change">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">cloud</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">일기 쓰기</span>
+                  </button>
+
+                  <!-- COMPONENT: button-primary -->
+                  <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" id="quick-water-btn" class="inline-flex items-center justify-center gap-gutter-xs px-gutter-lg py-gutter-xs rounded-full bg-light-primary text-light-on-primary border-2 border-light-outline shadow-[3px_3px_0_#5F5E5E] hover:-translate-y-0.5 active:translate-y-0.5 transition-transform duration-state-change ease-state-change">
+                    <span class="material-symbols-outlined text-body-md" aria-hidden="true">water_drop</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">목표 기록하고 물주기</span>
+                  </button>
+                </div>
+              </footer>
+            </section>
+          </div>
+        </div>
+
+        <!-- WARDROBE DOOR OPENING OVERLAY (Replayed via "장롱 문 열기" or Keyhole) -->
+        <div id="wardrobe-overlay" hidden class="absolute inset-0 z-40 flex overflow-hidden">
+          <!-- Left Wardrobe Door -->
+          <div class="wardrobe-door door-left w-1/2 h-full bg-light-surface-container-lowest border-r-2 border-light-outline flex flex-col items-end justify-center p-gutter-xl relative">
+            <div class="w-full h-full border-2 border-light-outline rounded-sm p-gutter-lg flex flex-col justify-between items-end">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">MY SECRET GARDEN</span>
+              <div class="flex items-center gap-gutter-md">
+                <div class="text-right">
+                  <p data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">장롱 문을 열면</p>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">나만의 화원이 펼쳐집니다</p>
+                </div>
+                <div class="w-4 h-12 rounded-full border-2 border-light-outline bg-light-surface-container"></div>
+              </div>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant">DOOR 01</span>
+            </div>
+          </div>
+          <!-- Right Wardrobe Door -->
+          <div class="wardrobe-door door-right w-1/2 h-full bg-light-surface-container-lowest border-l-2 border-light-outline flex flex-col items-start justify-center p-gutter-xl relative">
+            <div class="w-full h-full border-2 border-light-outline rounded-sm p-gutter-lg flex flex-col justify-between items-start">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">나의 성장 기록</span>
+              <div class="flex items-center gap-gutter-md">
+                <div class="w-4 h-12 rounded-full border-2 border-light-outline bg-light-surface-container"></div>
+                <div>
+                  <p data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">비밀 화원 입장</p>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">클릭하여 문을 열어보세요</p>
+                </div>
+              </div>
+              <span data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface-variant">DOOR 02</span>
+            </div>
+          </div>
+          <!-- Center Keyhole Button -->
+          <button type="button" id="wardrobe-enter-btn" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 px-gutter-xl py-gutter-md rounded-full bg-light-primary text-light-on-primary border-2 border-light-outline shadow-[4px_4px_0_#5F5E5E] hover:scale-105 transition-transform duration-state-change ease-state-change flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">key</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">장롱 문 열고 들어가기</span>
+          </button>
+        </div>
+
+      </main>
+
+      <!-- Right-Edge Notebook Index Tabs (화원, 가계부, 일기장, 성장 도감) -->
+      <nav aria-label="노트북 인덱스 탭" class="flex flex-col justify-center gap-gutter-sm -ml-0.5 z-10 py-gutter-xl">
+        <button type="button" data-tab="garden" class="notebook-tab px-gutter-sm py-gutter-md rounded-r-md border-2 border-l-0 border-light-outline bg-light-primary text-light-on-primary shadow-[3px_3px_0_#5F5E5E] [writing-mode:vertical-rl] font-label text-label-lg tracking-widest">
+          화원
+        </button>
+        <button type="button" data-tab="ledger" class="notebook-tab px-gutter-sm py-gutter-md rounded-r-md border-2 border-l-0 border-light-outline bg-light-surface-container-lowest text-light-on-surface shadow-[3px_3px_0_#1C1B1B] hover:bg-light-surface-container [writing-mode:vertical-rl] font-label text-label-lg tracking-widest">
+          가계부
+        </button>
+        <button type="button" data-tab="diary" class="notebook-tab px-gutter-sm py-gutter-md rounded-r-md border-2 border-l-0 border-light-outline bg-light-surface-container-lowest text-light-on-surface shadow-[3px_3px_0_#1C1B1B] hover:bg-light-surface-container [writing-mode:vertical-rl] font-label text-label-lg tracking-widest">
+          일기장
+        </button>
+        <button type="button" data-tab="encyclopedia" class="notebook-tab px-gutter-sm py-gutter-md rounded-r-md border-2 border-l-0 border-light-outline bg-light-surface-container-lowest text-light-on-surface shadow-[3px_3px_0_#1C1B1B] hover:bg-light-surface-container [writing-mode:vertical-rl] font-label text-label-lg tracking-widest">
+          성장 도감
+        </button>
+      </nav>
+
+    </div>
+  </div>
+
+  <!-- MODAL 1: Cloud Diary & AI Mood Weather (구름 일기장) -->
+  <dialog id="diary-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="diary-modal-title" class="w-full max-w-lg p-gutter-lg rounded-lg bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[6px_6px_0_#1C1B1B]">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b-2 border-light-outline">
+      <div>
+        <h2 id="diary-modal-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">구름 일기장</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">일기를 쓰면 AI가 기분을 판독해 화원의 날씨를 결정합니다.</p>
+      </div>
+      <button type="button" data-close-modal="diary-modal" aria-label="창 닫기" class="w-8 h-8 rounded-full border-2 border-light-outline flex items-center justify-center hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="py-gutter-md flex flex-col gap-gutter-md">
+      <label class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">오늘의 마음 기록</span>
+        <textarea id="diary-input" rows="3" placeholder="오늘 목표를 위해 노력한 일이나 느낀 감정을 적어보세요..." class="w-full rounded-md border-2 border-light-outline bg-light-surface-container-low p-gutter-sm font-body text-body-md text-light-on-surface focus:ring-0 focus:border-light-primary"></textarea>
+      </label>
+
+      <div class="p-gutter-sm rounded-md border border-light-outline-variant bg-light-surface-container-low">
+        <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface mb-gutter-xs">차곡차곡 쌓인 일기 기록</p>
+        <ul id="diary-history" class="flex flex-col gap-gutter-xs max-h-36 overflow-y-auto text-body-sm text-light-on-surface">
+          <li class="p-gutter-xs border-b border-light-outline-variant flex justify-between gap-gutter-sm">
+            <span>&#34;시놉시스 1차 초안을 끝내서 뿌듯하다!&#34;</span>
+            <span class="font-mono text-label-sm text-light-on-surface-variant shrink-0">맑음</span>
+          </li>
+          <li class="p-gutter-xs border-b border-light-outline-variant flex justify-between gap-gutter-sm">
+            <span>&#34;비 오는 날 조용히 독서하니 차분해졌어.&#34;</span>
+            <span class="font-mono text-label-sm text-light-on-surface-variant shrink-0">보슬비</span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+      <button type="button" data-close-modal="diary-modal" class="px-gutter-md py-gutter-xs rounded-full border-2 border-light-outline bg-light-surface-container-lowest">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">닫기</span>
+      </button>
+      <button type="button" id="save-diary-btn" class="px-gutter-lg py-gutter-xs rounded-full border-2 border-light-outline bg-light-primary text-light-on-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">저장하고 AI 날씨 정하기</span>
+      </button>
+    </footer>
+  </dialog>
+
+  <!-- MODAL 2: Goal / Hobby Watering & AI Time Estimator (목표 기록 및 물주기) -->
+  <dialog id="goal-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="goal-modal-title" class="w-full max-w-lg p-gutter-lg rounded-lg bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[6px_6px_0_#1C1B1B]">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b-2 border-light-outline">
+      <div>
+        <h2 id="goal-modal-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">목표 기록하고 물주기</h2>
+        <p id="goal-modal-subtitle" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">노력한 시간을 기록하면 졸라맨이 화원에 물을 줍니다.</p>
+      </div>
+      <button type="button" data-close-modal="goal-modal" aria-label="창 닫기" class="w-8 h-8 rounded-full border-2 border-light-outline flex items-center justify-center hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="py-gutter-md flex flex-col gap-gutter-md">
+      <!-- AI Recommendation Box -->
+      <div class="p-gutter-md rounded-md border-2 border-light-outline bg-light-surface-container-low flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">AI 필요 노력 시간 분석</span>
+          <span id="goal-modal-progress" data-design-text-token="mono-md" class="font-mono text-mono-md text-light-on-surface tabular-nums">80%</span>
+        </div>
+        <p id="goal-modal-ai-rec" data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">
+          선택한 목표 달성을 위해 AI가 총 160시간의 집중 노력을 추천합니다.
+        </p>
+      </div>
+
+      <label class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">목표 / 취미 선택</span>
+        <select id="goal-select" class="w-full rounded-md border-2 border-light-outline bg-light-surface-container-lowest p-gutter-sm font-body text-body-md text-light-on-surface">
+          <option value="1">가지 1. 보증금 모으기 (80%)</option>
+          <option value="2">가지 2. 시놉시스 완성 (100%)</option>
+          <option value="3">가지 3. 주 3회 습작 (50%)</option>
+          <option value="4">가지 4. 독립 자금 저축 (65%)</option>
+          <option value="5">가지 5. 출판사 투고 (20%)</option>
+          <option value="6">가지 6. 포트폴리오 (40%)</option>
+          <option value="reading">취미 꽃 · 독서 (만개)</option>
+          <option value="guitar">취미 꽃 · 기타 연습 (새싹)</option>
+          <option value="running">취미 꽃 · 산책/러닝 (꽃봉오리)</option>
+          <option value="drawing">취미 꽃 · 드로잉 (줄기)</option>
+        </select>
+      </label>
+
+      <label class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">오늘 투자한 시간 (시간)</span>
+        <input id="goal-hours-input" type="number" min="0.5" max="12" step="0.5" value="1.5" class="w-full rounded-md border-2 border-light-outline bg-light-surface-container-lowest p-gutter-sm font-mono text-mono-md text-light-on-surface tabular-nums">
+      </label>
+    </div>
+
+    <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+      <button type="button" data-close-modal="goal-modal" class="px-gutter-md py-gutter-xs rounded-full border-2 border-light-outline bg-light-surface-container-lowest">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">닫기</span>
+      </button>
+      <button type="button" id="confirm-water-btn" class="px-gutter-lg py-gutter-xs rounded-full border-2 border-light-outline bg-light-primary text-light-on-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">기록하고 물주기</span>
+      </button>
+    </footer>
+  </dialog>
+
+  <!-- MODAL 3: Resource & Ledger (자원 / 가계부) -->
+  <dialog id="ledger-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="ledger-modal-title" class="w-full max-w-lg p-gutter-lg rounded-lg bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[6px_6px_0_#1C1B1B]">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b-2 border-light-outline">
+      <div>
+        <h2 id="ledger-modal-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">자원 · 가계부</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">화원의 자원(저축 및 지출)을 관리하고 목표 자금을 모읍니다.</p>
+      </div>
+      <button type="button" data-close-modal="ledger-modal" aria-label="창 닫기" class="w-8 h-8 rounded-full border-2 border-light-outline flex items-center justify-center hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="py-gutter-md flex flex-col gap-gutter-md">
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <div class="p-gutter-sm rounded-md border-2 border-light-outline bg-light-surface-container-low">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">보증금 저축 현황</span>
+          <p id="ledger-balance" data-design-text-token="title-md" class="font-mono text-title-md text-light-on-surface tabular-nums">₩12,400,000</p>
+        </div>
+        <div class="p-gutter-sm rounded-md border-2 border-light-outline bg-light-surface-container-low">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant">이번 달 여유 자원</span>
+          <p data-design-text-token="title-md" class="font-mono text-title-md text-light-on-surface tabular-nums">+₩480,000</p>
+        </div>
+      </div>
+
+      <ul id="ledger-list" class="flex flex-col gap-gutter-xs max-h-40 overflow-y-auto text-body-sm">
+        <li class="p-gutter-xs border-b border-light-outline-variant flex justify-between">
+          <span>독립 자금 자동 이체</span>
+          <span class="font-mono tabular-nums font-semibold">+₩300,000</span>
+        </li>
+        <li class="p-gutter-xs border-b border-light-outline-variant flex justify-between">
+          <span>드로잉 연필 &amp; 스케치북 구매</span>
+          <span class="font-mono tabular-nums">-₩18,500</span>
+        </li>
+        <li class="p-gutter-xs border-b border-light-outline-variant flex justify-between">
+          <span>중고 서적 판매 수익</span>
+          <span class="font-mono tabular-nums font-semibold">+₩24,000</span>
+        </li>
+      </ul>
+    </div>
+
+    <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+      <button type="button" data-close-modal="ledger-modal" class="px-gutter-lg py-gutter-xs rounded-full border-2 border-light-outline bg-light-primary text-light-on-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">확인</span>
+      </button>
+    </footer>
+  </dialog>
+
+  <!-- MODAL 4: Growth Encyclopedia (성장 도감) -->
+  <dialog id="encyclopedia-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="encyclopedia-modal-title" class="w-full max-w-lg p-gutter-lg rounded-lg bg-light-surface-container-lowest text-light-on-surface border-2 border-light-outline shadow-[6px_6px_0_#1C1B1B]">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b-2 border-light-outline">
+      <div>
+        <h2 id="encyclopedia-modal-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">성장 도감 &amp; 찾아온 친구들</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">나무·꽃의 성장과 날씨에 따라 화원을 찾아오는 동물들입니다.</p>
+      </div>
+      <button type="button" data-close-modal="encyclopedia-modal" aria-label="창 닫기" class="w-8 h-8 rounded-full border-2 border-light-outline flex items-center justify-center hover:bg-light-surface-container">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="py-gutter-md grid grid-cols-2 gap-gutter-sm">
+      <div class="p-gutter-sm rounded-md border-2 border-light-outline bg-light-surface-container-low">
+        <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">파랑새 (흑백 스케치)</p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">조건: 나무 성장률 50% 이상 · 맑은 날</p>
+      </div>
+      <div class="p-gutter-sm rounded-md border-2 border-light-outline bg-light-surface-container-low">
+        <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">흰나비 한 쌍</p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">조건: 취미 꽃 만개 시 출현</p>
+      </div>
+      <div class="p-gutter-sm rounded-md border-2 border-light-outline bg-light-surface-container-low">
+        <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">토끼 &amp; 다람쥐</p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">조건: 뿌리 주변 쉼터 · 선선한 바람</p>
+      </div>
+      <div class="p-gutter-sm rounded-md border-2 border-light-outline bg-light-surface-container-low">
+        <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">고슴도치</p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-variant">조건: 물주기 누적 10회 이상</p>
+      </div>
+    </div>
+
+    <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-light-outline-variant">
+      <button type="button" data-close-modal="encyclopedia-modal" class="px-gutter-lg py-gutter-xs rounded-full border-2 border-light-outline bg-light-primary text-light-on-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">화원으로 돌아가기</span>
+      </button>
+    </footer>
+  </dialog>
+
+  <script>
+    (function () {
+      // 1. Hand-drawn 8fps line boil on critters (inspired by doodle-crew-footer.tsx)
+      const boilLayer = document.getElementById('critters-boil-layer');
+      let boilFrame = 0;
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (boilLayer && !reducedMotion) {
+        window.setInterval(() => {
+          boilFrame = (boilFrame + 1) % 3;
+          boilLayer.setAttribute('filter', 'url(#boil-' + boilFrame + ')');
+        }, 140);
+      }
+
+      // 2. Eye tracking on critters & stickman
+      const gardenSvg = document.getElementById('garden-svg');
+      const pupils = Array.from(document.querySelectorAll('.critter-pupil'));
+      if (gardenSvg && pupils.length && !reducedMotion) {
+        gardenSvg.addEventListener('pointermove', (e) => {
+          const ctm = gardenSvg.getScreenCTM();
+          if (!ctm) return;
+          const inv = ctm.inverse();
+          const px = inv.a * e.clientX + inv.c * e.clientY + inv.e;
+          const py = inv.b * e.clientX + inv.d * e.clientY + inv.f;
+          for (const p of pupils) {
+            const cx = parseFloat(p.getAttribute('data-cx') || '0');
+            const cy = parseFloat(p.getAttribute('data-cy') || '0');
+            const dx = px - cx;
+            const dy = py - cy;
+            const dist = Math.hypot(dx, dy) || 1;
+            const maxOffset = 1.6;
+            const k = Math.min(1, dist / 140) * maxOffset / dist;
+            p.setAttribute('cx', (cx + dx * k).toFixed(2));
+            p.setAttribute('cy', (cy + dy * k).toFixed(2));
+          }
+        });
+      }
+
+      // 3. Critter click-to-hop + speech bubble
+      const bubble = document.getElementById('critter-bubble');
+      const bubbleText = document.getElementById('critter-bubble-text');
+      const stage = document.getElementById('garden-stage');
+      let bubbleTimer = 0;
+
+      document.querySelectorAll('.critter').forEach((el) => {
+        el.addEventListener('click', () => {
+          const wrap = el.querySelector('.critter-hop-wrap');
+          if (wrap) {
+            wrap.classList.remove('is-hopping');
+            void wrap.getBoundingClientRect();
+            wrap.classList.add('is-hopping');
+          }
+          const says = el.getAttribute('data-says') || '안녕!';
+          if (bubble && bubbleText && stage) {
+            const rect = el.getBoundingClientRect();
+            const sRect = stage.getBoundingClientRect();
+            bubbleText.textContent = says;
+            bubble.style.left = (rect.left - sRect.left + rect.width / 2) + 'px';
+            bubble.style.top = (rect.top - sRect.top - 8) + 'px';
+            bubble.hidden = false;
+            window.clearTimeout(bubbleTimer);
+            bubbleTimer = window.setTimeout(() => { bubble.hidden = true; }, 2400);
+          }
+        });
+      });
+
+      // 4. Wardrobe door opening motion
+      const wardrobeOverlay = document.getElementById('wardrobe-overlay');
+      const wardrobeEnterBtn = document.getElementById('wardrobe-enter-btn');
+      const replayBtn = document.getElementById('replay-wardrobe-btn');
+      const keyholeBtn = document.getElementById('keyhole-btn');
+
+      function showWardrobe() {
+        if (!wardrobeOverlay) return;
+        wardrobeOverlay.classList.remove('wardrobe-open');
+        if (wardrobeEnterBtn) wardrobeEnterBtn.hidden = false;
+        wardrobeOverlay.hidden = false;
+      }
+
+      function openWardrobeDoors() {
+        if (!wardrobeOverlay) return;
+        if (wardrobeEnterBtn) wardrobeEnterBtn.hidden = true;
+        wardrobeOverlay.classList.add('wardrobe-open');
+        window.setTimeout(() => {
+          wardrobeOverlay.hidden = true;
+        }, 760);
+      }
+
+      replayBtn?.addEventListener('click', showWardrobe);
+      keyholeBtn?.addEventListener('click', showWardrobe);
+      wardrobeEnterBtn?.addEventListener('click', openWardrobeDoors);
+
+      // 5. Modal helpers
+      function openModal(id) {
+        const d = document.getElementById(id);
+        if (d && typeof d.showModal === 'function') d.showModal();
+      }
+      document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-close-modal');
+          const d = document.getElementById(id);
+          if (d && typeof d.close === 'function') d.close();
+        });
+      });
+
+      // Triggers
+      document.getElementById('cloud-diary-trigger')?.addEventListener('click', () => openModal('diary-modal'));
+      document.getElementById('quick-diary-btn')?.addEventListener('click', () => openModal('diary-modal'));
+      document.getElementById('ledger-corner')?.addEventListener('click', () => openModal('ledger-modal'));
+      document.getElementById('growth-summary-btn')?.addEventListener('click', () => openModal('encyclopedia-modal'));
+      document.getElementById('quick-water-btn')?.addEventListener('click', () => openModal('goal-modal'));
+      document.getElementById('stickman-group')?.addEventListener('click', () => openModal('goal-modal'));
+      document.getElementById('life-goal-sign')?.addEventListener('click', () => openModal('goal-modal'));
+      document.getElementById('profile-btn')?.addEventListener('click', () => openModal('goal-modal'));
+
+      // Branch banners & hobbies open goal modal pre-selected
+      const goalSelect = document.getElementById('goal-select');
+      document.querySelectorAll('.goal-banner').forEach((b) => {
+        b.addEventListener('click', () => {
+          const gid = b.getAttribute('data-goal-id');
+          if (goalSelect && gid) goalSelect.value = gid;
+          openModal('goal-modal');
+        });
+      });
+      document.querySelectorAll('.hobby-item').forEach((h) => {
+        h.addEventListener('click', () => {
+          const hid = h.getAttribute('data-hobby-id');
+          if (goalSelect && hid) goalSelect.value = hid;
+          openModal('goal-modal');
+        });
+      });
+
+      // Notebook index tabs
+      document.querySelectorAll('.notebook-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const t = tab.getAttribute('data-tab');
+          if (t === 'ledger') openModal('ledger-modal');
+          else if (t === 'diary') openModal('diary-modal');
+          else if (t === 'encyclopedia') openModal('encyclopedia-modal');
+        });
+      });
+
+      // 6. Diary AI Mood -> Weather update
+      const weatherLabel = document.getElementById('weather-label');
+      const diaryInput = document.getElementById('diary-input');
+      const diaryHistory = document.getElementById('diary-history');
+      document.getElementById('save-diary-btn')?.addEventListener('click', () => {
+        const text = (diaryInput?.value || '').trim();
+        if (!text) return;
+        let weather = '맑음 뒤 선선한 바람';
+        if (/비|슬프|우울|눈물|피곤/.test(text)) weather = '차분한 보슬비';
+        else if (/바람|산책|생각|고요/.test(text)) weather = '산들바람 부는 오후';
+        else if (/기쁘|행복|성공|완성|최고/.test(text)) weather = '화창한 햇살';
+        if (weatherLabel) weatherLabel.textContent = weather;
+        if (diaryHistory) {
+          const li = document.createElement('li');
+          li.className = 'p-gutter-xs border-b border-light-outline-variant flex justify-between gap-gutter-sm';
+          li.innerHTML = '<span>"' + text.replace(/</g, '&lt;') + '"</span><span class="font-mono text-label-sm text-light-on-surface-variant shrink-0">' + weather + '</span>';
+          diaryHistory.prepend(li);
+        }
+        if (diaryInput) diaryInput.value = '';
+        document.getElementById('diary-modal')?.close();
+      });
+
+      // 7. Stickman Watering Motion on Goal Record
+      const stickman = document.getElementById('stickman-group');
+      const totalHoursEl = document.getElementById('total-hours');
+      const hoursInput = document.getElementById('goal-hours-input');
+      let totalHours = 142.5;
+      document.getElementById('confirm-water-btn')?.addEventListener('click', () => {
+        const added = parseFloat(hoursInput?.value || '1') || 1;
+        totalHours += added;
+        if (totalHoursEl) totalHoursEl.textContent = totalHours.toFixed(1) + '시간';
+        document.getElementById('goal-modal')?.close();
+        if (stickman) {
+          stickman.classList.add('watering-active');
+          window.setTimeout(() => stickman.classList.remove('watering-active'), 2200);
+        }
+      });
+    })();
+  </script>
+
+
+</body></html>
