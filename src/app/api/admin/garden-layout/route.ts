@@ -13,9 +13,6 @@ import {
   mergeGardenLayoutPreset,
 } from "@/lib/garden/layout-presets";
 
-export const dynamic = "force-dynamic";
-export const revalidate = 0;
-
 async function verifyAdmin() {
   const hasAdminCookie = await isAdminSessionValid();
   if (hasAdminCookie) return true;
