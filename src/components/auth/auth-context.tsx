@@ -35,6 +35,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
+      if (_event === "SIGNED_IN") {
+        localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
+      }
       setUser(session?.user ?? null);
       setIsLoading(false);
     });
@@ -57,6 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function signOut() {
     await supabase.auth.signOut();
     await fetch("/api/auth/logout", { method: "POST" });
+    localStorage.removeItem(LAST_ACTIVE_KEY);
     localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now()));
     setUser(null);
   }
@@ -69,32 +73,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(LAST_ACTIVE_KEY, String(Date.now()));
     };
 
-    const checkIdle = async () => {
+    const checkIdle = async (refreshOnActive = false) => {
       const raw = localStorage.getItem(LAST_ACTIVE_KEY);
-      const last = raw ? Number(raw) : Date.now();
-      if (Date.now() - last > USER_IDLE_TIMEOUT_MS) {
+      const parsed = raw ? Number(raw) : NaN;
+      if (!Number.isFinite(parsed)) {
+        touchActivity();
+        return;
+      }
+      if (Date.now() - parsed > USER_IDLE_TIMEOUT_MS) {
         await supabase.auth.signOut();
         await fetch("/api/auth/logout", { method: "POST" });
+        localStorage.removeItem(LAST_ACTIVE_KEY);
         localStorage.setItem(LOGOUT_SYNC_KEY, String(Date.now()));
         setUser(null);
         window.location.href = "/login?reason=expired";
+        return;
+      }
+      if (refreshOnActive) {
+        touchActivity();
       }
     };
 
-    if (!localStorage.getItem(LAST_ACTIVE_KEY)) {
-      touchActivity();
-    } else {
-      void checkIdle();
-    }
+    touchActivity();
 
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
-        void checkIdle();
+        void checkIdle(true);
       }
     };
 
+    const onFocus = () => {
+      void checkIdle(true);
+    };
+
     const onStorage = (e: StorageEvent) => {
-      if (e.key === LOGOUT_SYNC_KEY) {
+      if (e.key === LOGOUT_SYNC_KEY && e.newValue) {
         setUser(null);
         window.location.href = "/login?reason=expired";
       }
@@ -103,6 +116,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
     events.forEach((ev) => window.addEventListener(ev, touchActivity, { passive: true }));
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onFocus);
     window.addEventListener("storage", onStorage);
 
     const timer = window.setInterval(() => {
@@ -112,6 +126,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       events.forEach((ev) => window.removeEventListener(ev, touchActivity));
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onFocus);
       window.removeEventListener("storage", onStorage);
       window.clearInterval(timer);
     };

@@ -54,7 +54,11 @@ interface WaterActivityDialogProps {
   subGoals: SubGoal[];
   hobbyFlowers: HobbyFlower[];
   onOpenSettings: () => void;
-  onSaved: () => void;
+  onSaved: (info?: {
+    targetType: "tree" | "flower";
+    flowerId?: string;
+    flowerName?: string;
+  }) => void;
 }
 
 export function WaterActivityDialog({
@@ -127,9 +131,18 @@ export function WaterActivityDialog({
         return;
       }
 
+      const matchedFlower =
+        targetType === "hobby"
+          ? hobbyFlowers.find((f) => f.id === targetId)
+          : undefined;
+
       setSaving(false);
       onOpenChange(false);
-      onSaved();
+      onSaved({
+        targetType: targetType === "hobby" ? "flower" : "tree",
+        flowerId: matchedFlower?.id,
+        flowerName: matchedFlower?.title,
+      });
     } catch {
       setError("네트워크 오류가 발생했습니다.");
       setSaving(false);

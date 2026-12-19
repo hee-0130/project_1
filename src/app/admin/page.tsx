@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { ArrowLeft, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -8,10 +9,17 @@ import type { Profile } from "@/lib/types/garden";
 import { Badge } from "@/components/ui/badge";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { DoodleCrewFooter } from "@/components/ui/doodle-crew-footer";
+import { AdminMessagesPanel } from "@/components/admin/admin-messages-panel";
+import { AdminShopAnimalsPanel } from "@/components/admin/admin-shop-animals-panel";
+import { AdminGardenEditor } from "@/components/admin/admin-garden-editor";
+import { AdminCurrencyPanel } from "@/components/admin/admin-currency-panel";
+import { AdminHealthPanel } from "@/components/admin/admin-health-panel";
+import { AdminAuditLogsPanel } from "@/components/admin/admin-audit-logs-panel";
 
 export const instant = false;
 
 export default async function AdminPage() {
+  await connection();
   const hasAdminCookie = await isAdminSessionValid();
   const supabase = await createClient();
   const {
@@ -177,6 +185,13 @@ export default async function AdminPage() {
             </div>
           )}
         </section>
+
+        <AdminGardenEditor />
+        <AdminShopAnimalsPanel />
+        <AdminCurrencyPanel />
+        <AdminHealthPanel />
+        <AdminAuditLogsPanel />
+        <AdminMessagesPanel />
       </main>
 
       <DoodleCrewFooter preset="paper" />

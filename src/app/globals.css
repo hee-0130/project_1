@@ -248,35 +248,41 @@
 
 @keyframes page-turn-forward {
   0% {
-    opacity: 0.35;
-    transform: perspective(1400px) rotateY(-14deg) translateX(14px);
+    opacity: 0.45;
+    transform: perspective(1600px) rotateY(-18deg) translateX(16px);
     transform-origin: left center;
+    box-shadow: inset -28px 0 36px -18px rgba(24, 24, 27, 0.25);
   }
   100% {
     opacity: 1;
-    transform: perspective(1400px) rotateY(0deg) translateX(0);
+    transform: perspective(1600px) rotateY(0deg) translateX(0);
     transform-origin: left center;
+    box-shadow: inset 0 0 0 0 rgba(24, 24, 27, 0);
   }
 }
 
 @keyframes page-turn-backward {
   0% {
-    opacity: 0.35;
-    transform: perspective(1400px) rotateY(14deg) translateX(-14px);
+    opacity: 0.45;
+    transform: perspective(1600px) rotateY(18deg) translateX(-16px);
     transform-origin: left center;
+    box-shadow: inset 28px 0 36px -18px rgba(24, 24, 27, 0.25);
   }
   100% {
     opacity: 1;
-    transform: perspective(1400px) rotateY(0deg) translateX(0);
+    transform: perspective(1600px) rotateY(0deg) translateX(0);
     transform-origin: left center;
+    box-shadow: inset 0 0 0 0 rgba(24, 24, 27, 0);
   }
 }
 
 .animate-turn-forward {
+  backface-visibility: hidden;
   animation: page-turn-forward 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-turn-backward {
+  backface-visibility: hidden;
   animation: page-turn-backward 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -309,7 +315,84 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-water-tilt {
+  .animate-water-tilt,
+  .animate-plant-pop,
+  .animate-water-drop-fade {
     animation: none !important;
   }
+}
+
+@keyframes plant-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.75);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(1);
+  }
+}
+
+.animate-plant-pop {
+  animation: plant-pop 0.75s ease-out forwards;
+}
+
+@keyframes water-drop-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: translateY(2px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+}
+
+.animate-water-drop-fade {
+  animation: water-drop-fade 1.2s ease-out forwards;
+}
+
+/* 고정 손그림 울퉁불퉁 선 (테두리·선 레이어 전용, 텍스트·이미지 왜곡 방지) */
+.boil-frame {
+  position: relative;
+}
+
+.boil-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 2px solid #18181b;
+  border-radius: inherit;
+  filter: url(#rough-line-fixed);
+}
+
+.boil-button {
+  position: relative;
+}
+
+.boil-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 1.5px solid #18181b;
+  border-radius: inherit;
+  filter: url(#rough-line-fixed);
+}
+
+.boil-line {
+  filter: url(#rough-line-fixed);
 }

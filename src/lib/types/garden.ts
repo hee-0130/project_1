@@ -64,6 +64,9 @@ export interface HobbyFlower {
   title: string;
   flower_type: string;
   garden_slot: string;
+  slot_x?: number | null;
+  is_planted?: boolean;
+  planted_at?: string | null;
   target_hours: number;
   logged_minutes: number;
   bonus_amount: number;

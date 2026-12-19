@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Plus, Sparkles, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { HobbyFlower, LifeGoal, SubGoal } from "@/lib/types/garden";
@@ -104,9 +104,19 @@ export function GoalHobbySettingsDialog({
   const [flowerTitle, setFlowerTitle] = useState("");
   const [flowerType, setFlowerType] = useState("daisy");
   const [flowerSlot, setFlowerSlot] = useState("slot-1");
+  const [flowerSlotX, setFlowerSlotX] = useState<number>(24);
   const [flowerHours, setFlowerHours] = useState("20");
   const [savingFlower, setSavingFlower] = useState(false);
   const [flowerError, setFlowerError] = useState<string | null>(null);
+  const slotDragRef = useRef<{ startX: number; origX: number } | null>(null);
+
+  function clampModalSlotX(candidate: number): number {
+    let x = Math.max(2, Math.min(98, candidate));
+    if (x > 33 && x < 57) {
+      x = x < 45 ? 33 : 57;
+    }
+    return Number(x.toFixed(1));
+  }
 
   const occupiedSlots = new Set(hobbyFlowers.map((f) => f.garden_slot));
 
@@ -165,10 +175,6 @@ export function GoalHobbySettingsDialog({
   }
 
   function handleAddManualStep() {
-    if (steps.length >= 8) {
-      setGoalError("세부 목표는 최대 8개까지만 등록할 수 있습니다.");
-      return;
-    }
     if (!newStepTitle.trim()) return;
     const hours = Math.max(1, Number(newStepHours) || 5);
     setSteps((prev) => [
@@ -257,17 +263,26 @@ export function GoalHobbySettingsDialog({
         .eq("life_goal_id", goalId)
         .eq("user_id", userId);
 
-      if (activeSteps.length > 0) {
-        await supabase.from("sub_goals").insert(
-          activeSteps.map((s, idx) => ({
-            user_id: userId,
-            life_goal_id: goalId!,
-            title: s.title.trim(),
-            target_hours: Math.max(1, Math.round(s.estimated_hours)),
-            branch_slot: idx + 1,
-          }))
-        );
-      }
+      const rowsToInsert =
+        activeSteps.length > 0
+          ? activeSteps.map((s, idx) => ({
+              user_id: userId,
+              life_goal_id: goalId!,
+              title: s.title.trim(),
+              target_hours: Math.max(1, Math.round(s.estimated_hours)),
+              branch_slot: idx + 1,
+            }))
+          : [
+              {
+                user_id: userId,
+                life_goal_id: goalId!,
+                title: title.trim(),
+                target_hours: Math.max(1, Math.round(hours)),
+                branch_slot: 1,
+              },
+            ];
+
+      await supabase.from("sub_goals").insert(rowsToInsert);
     }
 
     setSavingGoal(false);
@@ -281,25 +296,25 @@ export function GoalHobbySettingsDialog({
       setFlowerError("취미 이름을 입력해 주세요.");
       return;
     }
-    if (occupiedSlots.has(flowerSlot)) {
-      setFlowerError("이미 꽃이 심어진 위치입니다. 다른 위치를 선택해 주세요.");
-      return;
-    }
 
     setSavingFlower(true);
     setFlowerError(null);
 
+    const uniqueSlot = `slot-${Date.now()}`;
     const { error: insertErr } = await supabase.from("hobby_flowers").insert({
       user_id: userId,
       title: flowerTitle.trim(),
       flower_type: flowerType,
-      garden_slot: flowerSlot,
+      garden_slot: uniqueSlot,
+      slot_x: flowerSlotX,
+      is_planted: true,
+      planted_at: new Date().toISOString(),
       target_hours: Math.max(1, Number(flowerHours) || 20),
     });
 
     setSavingFlower(false);
     if (insertErr) {
-      setFlowerError("취미 꽃 등록에 실패했습니다.");
+      setFlowerError(`취미 꽃 등록에 실패했습니다. (${insertErr.message})`);
       return;
     }
 
@@ -418,10 +433,10 @@ export function GoalHobbySettingsDialog({
                 </div>
               )}
 
-              {/* 세부 목표 목록 (최대 8개) */}
+              {/* 세부 목표 목록 */}
               <div className="space-y-2">
                 <Label className="text-xs">
-                  세부 목표 ({steps.filter((s) => s.included).length}/8)
+                  세부 목표 ({steps.filter((s) => s.included).length}개)
                 </Label>
 
                 <div className="flex items-center gap-2">
@@ -578,7 +593,7 @@ export function GoalHobbySettingsDialog({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
                 <Select
                   value={flowerType}
                   onValueChange={(v) => {
@@ -599,29 +614,69 @@ export function GoalHobbySettingsDialog({
                   </SelectContent>
                 </Select>
 
-                <Select
-                  value={flowerSlot}
-                  onValueChange={(v) => {
-                    if (v) setFlowerSlot(v);
-                  }}
-                >
-                  <SelectTrigger className="h-8 text-xs border-zinc-800 bg-white">
-                    <SelectValue>
-                      {FLOWER_OPTIONS.find((f) => f.value === flowerType)?.label ?? flowerType}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GARDEN_SLOTS.map((s) => (
-                      <SelectItem
-                        key={s.id}
-                        value={s.id}
-                        disabled={occupiedSlots.has(s.id)}
-                      >
-                        {s.label} {occupiedSlots.has(s.id) ? "(사용 중)" : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {/* 화원 지면선 좌우 드래그 위치 선택기 */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[11px] text-zinc-600">
+                    <span>심을 위치 (좌우 드래그로 선택)</span>
+                    <span className="font-mono">{flowerSlotX.toFixed(0)}%</span>
+                  </div>
+                  <div
+                    className="relative h-16 w-full rounded-lg border border-zinc-300 bg-[#fbfaf7] overflow-hidden select-none cursor-pointer"
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const pct = ((e.clientX - rect.left) / rect.width) * 100;
+                      setFlowerSlotX(clampModalSlotX(pct));
+                    }}
+                  >
+                    <div className="absolute inset-x-0 bottom-3 border-t border-zinc-400" />
+                    <div
+                      style={{ left: "33%", width: "24%" }}
+                      className="absolute inset-y-0 bg-zinc-200/50 border-x border-dashed border-zinc-300 flex items-center justify-center text-[9px] text-zinc-400 pointer-events-none"
+                    >
+                      나무·팻말
+                    </div>
+                    {hobbyFlowers.map((f, idx) => {
+                      const x =
+                        typeof f.slot_x === "number"
+                          ? f.slot_x
+                          : idx % 2 === 0
+                          ? 24
+                          : 72;
+                      return (
+                        <div
+                          key={f.id}
+                          style={{ left: `${x}%` }}
+                          className="absolute bottom-3 -translate-x-1/2 h-6 w-3 rounded-t-full bg-zinc-300/80 pointer-events-none"
+                          title={f.title}
+                        />
+                      );
+                    })}
+                    <div
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        slotDragRef.current = { startX: e.clientX, origX: flowerSlotX };
+                      }}
+                      onPointerMove={(e) => {
+                        if (!slotDragRef.current) return;
+                        const parent = e.currentTarget.parentElement;
+                        const w = parent?.clientWidth || 400;
+                        const dxPct = ((e.clientX - slotDragRef.current.startX) / w) * 100;
+                        setFlowerSlotX(clampModalSlotX(slotDragRef.current.origX + dxPct));
+                      }}
+                      onPointerUp={(e) => {
+                        if (slotDragRef.current) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                          slotDragRef.current = null;
+                        }
+                      }}
+                      style={{ left: `${flowerSlotX}%` }}
+                      className="absolute bottom-3 -translate-x-1/2 h-9 px-1.5 rounded-t-md border-2 border-dashed border-zinc-900 bg-white/90 flex items-center justify-center text-[10px] font-bold text-zinc-900 cursor-grab active:cursor-grabbing shadow-sm"
+                    >
+                      🌱
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {flowerError && <p className="text-xs text-red-600">{flowerError}</p>}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { KeyRound, ShieldCheck, Sparkles, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -27,11 +27,13 @@ export function LoginForm() {
   // 구글 로그인 상태
   const [googleLoading, setGoogleLoading] = useState(false);
   const [googleError, setGoogleError] = useState<string | null>(null);
-  const [isExpired] = useState(() =>
-    typeof window !== "undefined"
-      ? new URLSearchParams(window.location.search).get("reason") === "expired"
-      : false
-  );
+  const [isExpired, setIsExpired] = useState(false);
+
+  useEffect(() => {
+    setIsExpired(
+      new URLSearchParams(window.location.search).get("reason") === "expired"
+    );
+  }, []);
 
   async function handleGoogleLogin() {
     setGoogleLoading(true);

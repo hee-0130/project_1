@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
-import { Droplets, Settings } from "lucide-react";
+import { Droplets, History, Settings, ShoppingBag, Sprout } from "lucide-react";
 import type {
   ActivityLog,
   Diary,
@@ -36,7 +36,34 @@ import { DiaryPanel } from "@/components/garden/diary-panel";
 import { LedgerPanel } from "@/components/garden/ledger-panel";
 import { VisitorDexPanel } from "@/components/garden/visitor-dex-panel";
 import { GardenSummaryDialog } from "@/components/garden/garden-summary-dialog";
+import {
+  GrowthCelebrationDialog,
+  type GrowthCelebrationItem,
+} from "@/components/garden/growth-celebration-dialog";
+import { GrowthLogDialog } from "@/components/garden/growth-log-dialog";
+import {
+  MailboxDialog,
+  type FutureLetter,
+} from "@/components/garden/mailbox-dialog";
+import { LetterArrivalOverlay } from "@/components/garden/letter-arrival-overlay";
+import {
+  QuizShopDialog,
+  type OwnedShopAnimal,
+} from "@/components/garden/quiz-shop-dialog";
+import { SHOP_ANIMALS } from "@/lib/garden/shop-catalog";
+import { createClient } from "@/lib/supabase/client";
 import { TreeTopBirdButton } from "@/components/garden/tree-top-bird-button";
+import {
+  computeGardenPlacement,
+  DEFAULT_GARDEN_LAYOUT_PRESET,
+  GROUND_LINE_BOTTOM_PX,
+  mergeGardenLayoutPreset,
+  normalizeAssetKey,
+  resolveAssetLayout,
+  resolveFlowerStageLayout,
+  resolveTreeStageLayout,
+  type GardenLayoutPreset,
+} from "@/lib/garden/layout-presets";
 import { FlowerAssetImage } from "@/components/garden/flower-asset-image";
 import {
   FLOWER_ROOT_SINK_PX,
@@ -89,11 +116,13 @@ function AnimalSprite({
   debugBounds,
   leftPx,
   scale = 1,
+  assetLayout,
 }: {
   animal: AnimalAssetSpec;
   debugBounds: boolean;
   leftPx?: number;
   scale?: number;
+  assetLayout?: { offsetX: number; rootSinkPx: number; scale: number; zIndex: number };
 }) {
   const [reacting, setReacting] = useState(false);
 
@@ -107,26 +136,31 @@ function AnimalSprite({
     ANIMAL_GROUND_OFFSET_PX[animal.species_code] ??
     FORCE_GROUND_OFFSET_PX[animal.species_code] ??
     0;
+  const effOffsetX = assetLayout?.offsetX ?? 0;
+  const effRootSink = assetLayout?.rootSinkPx ?? fallbackOffset;
+  const effScale = scale * (assetLayout?.scale ?? 1);
+  const effZIndex = assetLayout?.zIndex ?? 20;
+
   const positionStyle: CSSProperties =
     placementMode === "ground"
-      ? ({
-          left: leftPx !== undefined ? `${leftPx}px` : `${animal.pos.x}%`,
-          bottom: "calc(150px + var(--animal-offset, 0px))",
-          "--animal-offset": `${fallbackOffset}px`,
-          transform: `translateX(-50%) scale(${scale})`,
-          transformOrigin: "bottom center",
-        } as CSSProperties)
+      ? computeGardenPlacement({
+          baseLeftPercent: 50,
+          offsetX: effOffsetX,
+          rootSinkPx: effRootSink,
+          scale: assetLayout?.scale ?? scale,
+          zIndex: effZIndex,
+        })
       : {
-          left: `${animal.pos.x}%`,
-          top: `${Math.min(48, animal.pos.y)}%`,
+          left: `calc(${animal.pos.x}% + ${effOffsetX}px)`,
+          top: `calc(${Math.min(48, animal.pos.y)}% - ${effRootSink}px)`,
+          transform: `translate(-50%, -50%) scale(${effScale})`,
+          zIndex: effZIndex,
         };
 
   return (
     <div
       style={positionStyle}
-      className={`absolute z-20 ${
-        placementMode === "sky" ? "-translate-x-1/2 -translate-y-1/2" : ""
-      } ${debugBounds ? "border border-dashed border-red-500" : ""}`}
+      className={`absolute ${debugBounds ? "border border-dashed border-red-500" : ""}`}
     >
       {reacting && (
         <div className="mb-1 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-900 shadow-xs">
@@ -162,15 +196,14 @@ export function SketchbookGarden({
   ledgers,
 }: SketchbookGardenProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<BookTabId>(() => {
-    if (typeof window !== "undefined") {
-      const t = new URLSearchParams(window.location.search).get("tab");
-      if (NOTEBOOK_TABS.some((tab) => tab.id === t)) {
-        return t as BookTabId;
-      }
+  const [activeTab, setActiveTab] = useState<BookTabId>("garden");
+
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (NOTEBOOK_TABS.some((tab) => tab.id === t)) {
+      setActiveTab(t as BookTabId);
     }
-    return "garden";
-  });
+  }, []);
   const [turnDirection, setTurnDirection] = useState<"forward" | "backward" | null>(
     null
   );
@@ -185,12 +218,183 @@ export function SketchbookGarden({
   const [waterOpen, setWaterOpen] = useState(false);
   const [wateringOverlay, setWateringOverlay] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [growthLogOpen, setGrowthLogOpen] = useState(false);
+  const [mailboxOpen, setMailboxOpen] = useState(false);
+  const [letters, setLetters] = useState<FutureLetter[]>([]);
+  const [isGuestUser, setIsGuestUser] = useState(false);
+  const [arrivalQueue, setArrivalQueue] = useState<FutureLetter[]>([]);
+  const [quizShopOpen, setQuizShopOpen] = useState(false);
+  const [wallet, setWallet] = useState({ leaves: 0, branches: 0 });
+  const [ownedShopAnimals, setOwnedShopAnimals] = useState<OwnedShopAnimal[]>(
+    []
+  );
+  const localToday = new Date().toLocaleDateString("en-CA");
+  const [celebrationQueue, setCelebrationQueue] = useState<
+    GrowthCelebrationItem[]
+  >([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [waterFeedbackTarget, setWaterFeedbackTarget] = useState<{
+    type: "tree" | "flower";
+    flowerId?: string;
+  } | null>(null);
+  const [plantFeedbackFlowerId, setPlantFeedbackFlowerId] = useState<
+    string | null
+  >(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastMessage(null);
+    }, 2600);
+  };
+
+  const initializedCelebrationRef = useRef(false);
+  const prevTreeStageRef = useRef<number>(1);
+  const prevFlowerStagesRef = useRef<Map<string, number>>(new Map());
+  const prevPlantedIdsRef = useRef<Set<string>>(new Set());
   const stageRef = useRef<HTMLDivElement | null>(null);
   const treeBoxRef = useRef<HTMLDivElement | null>(null);
   const [stageWidth, setStageWidth] = useState(960);
   const [birdPos, setBirdPos] = useState<{ left: number; top: number } | null>(
     null
   );
+  const [layoutPreset, setLayoutPreset] = useState<GardenLayoutPreset>(
+    DEFAULT_GARDEN_LAYOUT_PRESET
+  );
+  const [previewSlotX, setPreviewSlotX] = useState<number>(24);
+  const [plantingId, setPlantingId] = useState<string | null>(null);
+  const [locallyPlantedMap, setLocallyPlantedMap] = useState<Record<string, number>>({});
+  const [signKeyword, setSignKeyword] = useState<string>("");
+  const previewDragRef = useRef<{ startX: number; origSlotX: number } | null>(null);
+  const [isDecorateMode, setIsDecorateMode] = useState(false);
+  const [draftSlotXMap, setDraftSlotXMap] = useState<Record<string, number>>({});
+  const [savingDecorate, setSavingDecorate] = useState(false);
+  const decorateDragRef = useRef<{ flowerId: string; startX: number; origSlotX: number } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/garden/layout", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active || !data?.preset) return;
+        setLayoutPreset(mergeGardenLayoutPreset(data.preset));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleConfirmPlant(flower: HobbyFlower) {
+    if (plantingId) return;
+    setPlantingId(flower.id);
+    try {
+      const supabase = createClient();
+      const finalSlotX = Math.max(8, Math.min(92, Number(previewSlotX.toFixed(1))));
+      const { error } = await supabase
+        .from("hobby_flowers")
+        .update({
+          is_planted: true,
+          planted_at: new Date().toISOString(),
+          slot_x: finalSlotX,
+        })
+        .eq("id", flower.id);
+      if (error) {
+        showToast(`꽃 심기 실패: ${error.message}`);
+        return;
+      }
+      setLocallyPlantedMap((prev) => ({ ...prev, [flower.id]: finalSlotX }));
+      setPlantFeedbackFlowerId(flower.id);
+      showToast("화원에 새 씨앗을 심었어요");
+      window.setTimeout(() => setPlantFeedbackFlowerId(null), 850);
+      router.refresh();
+    } finally {
+      setPlantingId(null);
+    }
+  }
+
+  function clampFlowerSlotX(candidatePercent: number, otherXs: number[]): number {
+    let x = Math.max(2, Math.min(98, candidatePercent));
+    // sign.png 팻말(38%) 영역(33%~43%) 회피
+    if (x > 33 && x < 43) {
+      x = x < 38 ? 33 : 43;
+    }
+    // 중앙 인생 목표 나무 안전거리(43%~57%) 회피
+    if (x > 43 && x < 57) {
+      x = x < 50 ? 43 : 57;
+    }
+    // 다중 꽃 최소 간격(5%) 보정
+    const minGap = 5;
+    for (const ox of otherXs) {
+      if (Math.abs(x - ox) < minGap) {
+        x = x >= ox ? Math.min(98, ox + minGap) : Math.max(2, ox - minGap);
+      }
+    }
+    return Number(x.toFixed(1));
+  }
+
+  function enterDecorateMode() {
+    const planted = hobbyFlowers.filter((f) => f.is_planted === true);
+    const initial: Record<string, number> = {};
+    planted.forEach((f, idx) => {
+      const isLeft = idx % 2 === 0;
+      const offsetStep = Math.floor(idx / 2) * 58;
+      const def = isLeft
+        ? Math.max(8, 36 - offsetStep * 0.12)
+        : Math.min(92, 64 + offsetStep * 0.12);
+      initial[f.id] =
+        typeof f.slot_x === "number" && Number.isFinite(f.slot_x)
+          ? Math.max(8, Math.min(92, f.slot_x))
+          : def;
+    });
+    setDraftSlotXMap(initial);
+    setIsDecorateMode(true);
+  }
+
+  function cancelDecorateMode() {
+    setDraftSlotXMap({});
+    setIsDecorateMode(false);
+  }
+
+  function resetDecorateToDefault() {
+    const planted = hobbyFlowers.filter((f) => f.is_planted === true);
+    const next: Record<string, number> = {};
+    planted.forEach((f, idx) => {
+      const isLeft = idx % 2 === 0;
+      const offsetStep = Math.floor(idx / 2) * 58;
+      next[f.id] = isLeft
+        ? Math.max(8, 36 - offsetStep * 0.12)
+        : Math.min(92, 64 + offsetStep * 0.12);
+    });
+    setDraftSlotXMap(next);
+  }
+
+  async function saveDecorateMode() {
+    if (savingDecorate) return;
+    setSavingDecorate(true);
+    try {
+      const supabase = createClient();
+      const entries = Object.entries(draftSlotXMap);
+      await Promise.all(
+        entries.map(([id, sx]) =>
+          supabase
+            .from("hobby_flowers")
+            .update({ slot_x: Number(sx.toFixed(1)) })
+            .eq("id", id)
+        )
+      );
+      setIsDecorateMode(false);
+      setDraftSlotXMap({});
+      showToast("꽃 배치를 저장했어요");
+      router.refresh();
+    } catch {
+      showToast("배치 저장에 실패했습니다.");
+    } finally {
+      setSavingDecorate(false);
+    }
+  }
 
   function switchTab(nextId: BookTabId) {
     if (nextId === activeTab || isTurning) return;
@@ -210,6 +414,43 @@ export function SketchbookGarden({
       setIsTurning(false);
     }, 320);
   }
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/letters")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        const fetched: FutureLetter[] = Array.isArray(data?.letters)
+          ? data.letters
+          : [];
+        setLetters(fetched);
+        setIsGuestUser(Boolean(data?.isGuest));
+        const arrived = fetched
+          .filter((l) => !l.is_opened && l.deliver_on <= localToday)
+          .sort((a, b) => a.deliver_on.localeCompare(b.deliver_on));
+        if (arrived.length > 0) {
+          setArrivalQueue(arrived);
+        }
+      })
+      .catch(() => {
+        // 무시
+      });
+    fetch("/api/shop")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.wallet) setWallet(data.wallet);
+        if (Array.isArray(data?.ownedAnimals)) {
+          setOwnedShopAnimals(data.ownedAnimals);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      active = false;
+    };
+  }, [localToday]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -235,6 +476,43 @@ export function SketchbookGarden({
   }
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/letters")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        const fetched: FutureLetter[] = Array.isArray(data?.letters)
+          ? data.letters
+          : [];
+        setLetters(fetched);
+        setIsGuestUser(Boolean(data?.isGuest));
+        const arrived = fetched
+          .filter((l) => !l.is_opened && l.deliver_on <= localToday)
+          .sort((a, b) => a.deliver_on.localeCompare(b.deliver_on));
+        if (arrived.length > 0) {
+          setArrivalQueue(arrived);
+        }
+      })
+      .catch(() => {
+        // 무시
+      });
+    fetch("/api/shop")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.wallet) setWallet(data.wallet);
+        if (Array.isArray(data?.ownedAnimals)) {
+          setOwnedShopAnimals(data.ownedAnimals);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      active = false;
+    };
+  }, [localToday]);
+
+  useEffect(() => {
     const stageEl = stageRef.current;
     if (!stageEl) return;
 
@@ -244,8 +522,8 @@ export function SketchbookGarden({
         const sRect = stageEl.getBoundingClientRect();
         const tRect = treeBoxRef.current.getBoundingClientRect();
         const birdHeight = 48;
-        const left = tRect.left - sRect.left + tRect.width * 0.52;
-        const top = Math.max(8, tRect.top - sRect.top - birdHeight * 0.65);
+        const left = tRect.left - sRect.left + tRect.width * 0.5;
+        const top = Math.max(4, tRect.top - sRect.top - birdHeight + 8);
         setBirdPos({ left, top });
       }
     };
@@ -259,17 +537,212 @@ export function SketchbookGarden({
       observer.disconnect();
       window.removeEventListener("resize", updateMetrics);
     };
-  }, [activeTab, lifeGoal?.growth_stage, isTurning]);
+  }, [activeTab, lifeGoal?.progress, isTurning]);
 
   const lifeGoalTitle = lifeGoal?.title ?? null;
   const treeSpecies = lifeGoal?.tree_species ?? "oak";
   const treeProgress = lifeGoal?.progress ?? 0;
   // 실제로 시간/노력을 기록해 자라난 취미 꽃만 카운트
-  const flowerCount = hobbyFlowers.filter((f) => f.logged_minutes > 0).length;
+  useEffect(() => {
+    const raw = (lifeGoalTitle ?? "").trim();
+    if (!raw) {
+      setSignKeyword("목표설정");
+      return;
+    }
+    const fallback = Array.from(
+      raw
+        .replace(/(하기|되기|만들기|완성하기|성공하기|달성하기|배우기|읽기|쓰기)$/g, "")
+        .replace(/[은는이가을를에의로와과도만]+$/g, "")
+        .replace(/\s+/g, "") || raw.replace(/\s+/g, "")
+    )
+      .slice(0, 6)
+      .join("");
+    setSignKeyword(fallback);
+
+    const cacheKey = `sg_sign_kw_${userId}`;
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as { title?: string; keyword?: string };
+        if (parsed.title === raw && parsed.keyword) {
+          setSignKeyword(parsed.keyword);
+          return;
+        }
+      }
+    } catch {}
+
+    let active = true;
+    fetch("/api/goals/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: raw }),
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active || !data?.keyword) return;
+        setSignKeyword(data.keyword);
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ title: raw, keyword: data.keyword }));
+        } catch {}
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [lifeGoalTitle, userId]);
+
+  const effectiveFlowers = hobbyFlowers.map((f) =>
+    typeof locallyPlantedMap[f.id] === "number"
+      ? { ...f, is_planted: true, slot_x: locallyPlantedMap[f.id] }
+      : f
+  );
+  const flowerCount = effectiveFlowers.filter(
+    (f) => f.is_planted === true && f.logged_minutes > 0
+  ).length;
+  const pendingFlower = effectiveFlowers.find((f) => f.is_planted !== true) ?? null;
   const totalHours = lifeGoal ? lifeGoal.logged_minutes / 60 : 0;
 
   const hasLifeGoal = Boolean(lifeGoalTitle);
   const treeStage = getTreeStageByProgress(treeProgress);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/letters")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        const fetched: FutureLetter[] = Array.isArray(data?.letters)
+          ? data.letters
+          : [];
+        setLetters(fetched);
+        setIsGuestUser(Boolean(data?.isGuest));
+        const arrived = fetched
+          .filter((l) => !l.is_opened && l.deliver_on <= localToday)
+          .sort((a, b) => a.deliver_on.localeCompare(b.deliver_on));
+        if (arrived.length > 0) {
+          setArrivalQueue(arrived);
+        }
+      })
+      .catch(() => {
+        // 무시
+      });
+    fetch("/api/shop")
+      .then((res) => res.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.wallet) setWallet(data.wallet);
+        if (Array.isArray(data?.ownedAnimals)) {
+          setOwnedShopAnimals(data.ownedAnimals);
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      active = false;
+    };
+  }, [localToday]);
+
+  useEffect(() => {
+    const getFlowerStageNum = (f: HobbyFlower) => {
+      const pct =
+        (f.logged_minutes / Math.max(1, (f.target_hours || 20) * 60)) * 100;
+      if (pct >= 100) return 3;
+      if (pct >= 50) return 2;
+      return 1;
+    };
+
+    const planted = hobbyFlowers.filter(
+      (f) => (f as HobbyFlower & { is_planted?: boolean }).is_planted !== false
+    );
+    const plantedIds = new Set(planted.map((f) => f.id));
+
+    if (!initializedCelebrationRef.current) {
+      initializedCelebrationRef.current = true;
+      prevTreeStageRef.current = treeStage;
+      const map = new Map<string, number>();
+      planted.forEach((f) => map.set(f.id, getFlowerStageNum(f)));
+      prevFlowerStagesRef.current = map;
+      prevPlantedIdsRef.current = plantedIds;
+
+      const treeKey = `sg_celebrated_tree_stage_${userId}`;
+      if (!localStorage.getItem(treeKey)) {
+        localStorage.setItem(treeKey, String(treeStage));
+      }
+      planted.forEach((f) => {
+        const fKey = `sg_celebrated_flower_stage_${f.id}`;
+        if (!localStorage.getItem(fKey)) {
+          localStorage.setItem(fKey, String(getFlowerStageNum(f)));
+        }
+      });
+      return;
+    }
+
+    // 1. 새로 심은 꽃 감지 (is_planted: false -> true)
+    for (const f of planted) {
+      if (!prevPlantedIdsRef.current.has(f.id)) {
+        setPlantFeedbackFlowerId(f.id);
+        showToast("화원에 새 씨앗을 심었어요");
+        window.setTimeout(() => setPlantFeedbackFlowerId(null), 850);
+        break;
+      }
+    }
+    prevPlantedIdsRef.current = plantedIds;
+
+    // 2. 단계 상승 감지 (나무 먼저 -> 꽃 순서로 큐 적재)
+    const newItems: GrowthCelebrationItem[] = [];
+    const prevTree = prevTreeStageRef.current;
+    if (treeStage > prevTree) {
+      const treeKey = `sg_celebrated_tree_stage_${userId}`;
+      const lastCelebrated = Number(localStorage.getItem(treeKey) || "1");
+      if (treeStage > lastCelebrated) {
+        localStorage.setItem(treeKey, String(treeStage));
+        const treeAmount = ledgers
+          .filter((l) => l.flow_type === "expense")
+          .reduce((s, l) => s + l.amount, 0);
+        newItems.push({
+          id: `tree-${treeStage}`,
+          kind: "tree",
+          title: lifeGoalTitle || "인생 목표 나무",
+          prevStage: prevTree,
+          nextStage: treeStage,
+          totalMinutes: lifeGoal?.logged_minutes ?? 0,
+          totalAmount: treeAmount,
+          treeSpecies: (treeSpecies as TreeSpeciesKey) || "oak",
+        });
+      }
+    }
+    prevTreeStageRef.current = treeStage;
+
+    const nextFlowerMap = new Map<string, number>();
+    for (const f of planted) {
+      const nextStage = getFlowerStageNum(f);
+      nextFlowerMap.set(f.id, nextStage);
+      const prevStage = prevFlowerStagesRef.current.get(f.id) ?? 1;
+      if (nextStage > prevStage) {
+        const fKey = `sg_celebrated_flower_stage_${f.id}`;
+        const lastCelebrated = Number(localStorage.getItem(fKey) || "1");
+        if (nextStage > lastCelebrated) {
+          localStorage.setItem(fKey, String(nextStage));
+          newItems.push({
+            id: `flower-${f.id}-${nextStage}`,
+            kind: "flower",
+            title: f.title,
+            prevStage,
+            nextStage,
+            totalMinutes: f.logged_minutes,
+            totalAmount: 0,
+            flowerType: f.flower_type,
+            flowerProgress: f.progress,
+          });
+        }
+      }
+    }
+    prevFlowerStagesRef.current = nextFlowerMap;
+
+    if (newItems.length > 0) {
+      setCelebrationQueue((prev) => [...prev, ...newItems]);
+    }
+  }, [treeStage, hobbyFlowers, userId, lifeGoalTitle, lifeGoal, treeSpecies, ledgers]);
   const treeImagePath = getTreeImagePath(treeSpecies, treeProgress);
   const speciesLabel =
     TREE_SPECIES_LABEL[
@@ -307,7 +780,31 @@ export function SketchbookGarden({
   return (
     <div className="min-h-screen w-full bg-[#f4f2ed] p-3 sm:p-6 flex items-center justify-center">
       {/* 스케치북 전체 프레임 + 종이 넘어가는 모션 */}
-      <div className="animate-page-turn relative flex w-full max-w-6xl min-h-[680px] bg-white border-2 border-zinc-900 rounded-r-2xl rounded-l-md shadow-[6px_6px_0px_#18181b]">
+      <div className="relative flex w-full max-w-6xl min-h-[680px]">
+        {/* 실제 스프링 노트 5장 물리적 스택 엣지 (고정 프레임 내부 클리핑) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-r-2xl rounded-l-md"
+        >
+          {/* 앞장 스택 (현재 페이지보다 뒤에 있는 남은 장수만큼 오른쪽/아래 단차) */}
+          {Array.from({
+            length: Math.max(
+              0,
+              NOTEBOOK_TABS.length - 1 - NOTEBOOK_TABS.findIndex((t) => t.id === activeTab)
+            ),
+          }).map((_, i) => (
+            <div
+              key={`stack-right-${i}`}
+              style={{
+                right: `${(i + 1) * 3}px`,
+                bottom: `${(i + 1) * 2}px`,
+              }}
+              className="absolute inset-y-1 left-2 rounded-r-2xl border-r border-b border-zinc-400/70 bg-[#f6f4ee]"
+            />
+          ))}
+        </div>
+
+        <div className="animate-page-turn boil-frame relative flex w-full max-w-6xl min-h-[680px] [perspective:1600px] bg-white rounded-r-2xl rounded-l-md shadow-[6px_6px_0px_#18181b]">
         {/* 좌측 스프링 바인딩 */}
         <div
           className="w-8 sm:w-10 shrink-0 border-r border-zinc-300 bg-[#fbfaf7] flex flex-col items-center justify-evenly py-6 select-none"
@@ -322,7 +819,11 @@ export function SketchbookGarden({
         </div>
 
         {/* 메인 종이 영역 */}
-        <div className="flex-1 flex flex-col justify-between bg-white min-w-0">
+        <div
+          className={`flex-1 flex flex-col justify-between bg-white min-w-0 ${
+            isTurning ? "overflow-hidden" : "overflow-visible"
+          }`}
+        >
           {/* 상단 헤더 */}
           <header className="border-b border-zinc-900 px-5 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -408,17 +909,27 @@ export function SketchbookGarden({
                 {/* 하늘 날씨 연출 레이어 (pointer-events: none) */}
                 <SkyWeatherLayer weather={currentWeather} />
 
-                {/* 나무 꼭대기 작은 새: garden-stage 직하위에 bounding box 기준으로 배치 */}
-                {birdPos && (
-                  <TreeTopBirdButton
-                    onClick={() => setSummaryOpen(true)}
-                    style={{
-                      left: `${birdPos.left}px`,
-                      top: `${birdPos.top}px`,
-                      transform: "translateX(-50%)",
-                    }}
-                  />
-                )}
+                {/* 작은 새(little bird): 독립 에셋 배치 */}
+                {(() => {
+                  const birdLayout = resolveAssetLayout(layoutPreset, "little_bird", "little_bird");
+                  return (
+                    <TreeTopBirdButton
+                      onClick={() => {
+                        if (!isDecorateMode) setSummaryOpen(true);
+                      }}
+                      style={{
+                        ...computeGardenPlacement({
+                          baseLeftPercent: 50,
+                          offsetX: birdLayout.offsetX,
+                          rootSinkPx: birdLayout.rootSinkPx,
+                          scale: birdLayout.scale,
+                          zIndex: birdLayout.zIndex,
+                        }),
+                        pointerEvents: isDecorateMode ? "none" : undefined,
+                      }}
+                    />
+                  );
+                })()}
 
                 {/* 물주기 연출 오버레이 (public/motion.png, pointer-events: none) */}
                 {wateringOverlay && (
@@ -447,6 +958,7 @@ export function SketchbookGarden({
                     key={animal.species_code}
                     animal={animal}
                     debugBounds={debugBounds}
+                    assetLayout={resolveAssetLayout(layoutPreset, animal.species_code, "animal")}
                   />
                 ))}
 
@@ -458,85 +970,279 @@ export function SketchbookGarden({
                     debugBounds={debugBounds}
                     leftPx={leftPx}
                     scale={scale}
+                    assetLayout={resolveAssetLayout(layoutPreset, animal.species_code, "animal")}
                   />
                 ))}
 
-                {/* 취미 꽃 (public/flower/): 지면선 아래 뿌리 고정 + 나무보다 작은 스케일 */}
-                {hobbyFlowers.map((flower, idx) => {
+                {/* 취미 꽃 (public/flower/): is_planted === true인 꽃만 노출, 전역 상하·크기 + 개인 slot_x 합성 */}
+                {effectiveFlowers
+                  .filter((flower) => flower.is_planted === true)
+                  .map((flower, idx) => {
                   const fStage = getFlowerStageByProgress(flower.progress);
+                  const fStageNum = fStage as 1 | 2 | 3;
+                  const fLayout = resolveFlowerStageLayout(layoutPreset, fStageNum, flower.flower_type);
                   const fHeight = getClampedFlowerHeight(
                     fStage,
                     TREE_STAGE_HEIGHT_PX[treeStage]
                   );
-                  const fSink = FLOWER_ROOT_SINK_PX[fStage];
+                  const fSink = fLayout.rootSinkPx ?? FLOWER_ROOT_SINK_PX[fStage];
                   const isLeft = idx % 2 === 0;
                   const offsetStep = Math.floor(idx / 2) * 58;
-                  const leftPercent = isLeft
+                  const defaultLeftPercent = isLeft
                     ? Math.max(8, 36 - offsetStep * 0.12)
                     : Math.min(92, 64 + offsetStep * 0.12);
+                  const baseLeftPercent =
+                    typeof flower.slot_x === "number" && Number.isFinite(flower.slot_x)
+                      ? Math.max(2, Math.min(98, flower.slot_x))
+                      : defaultLeftPercent;
+                  const leftPercent =
+                    isDecorateMode && typeof draftSlotXMap[flower.id] === "number"
+                      ? draftSlotXMap[flower.id]
+                      : baseLeftPercent;
 
                   return (
                     <div
                       key={flower.id}
+                      onPointerDown={
+                        isDecorateMode
+                          ? (e) => {
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              decorateDragRef.current = {
+                                flowerId: flower.id,
+                                startX: e.clientX,
+                                origSlotX: leftPercent,
+                              };
+                            }
+                          : undefined
+                      }
+                      onPointerMove={
+                        isDecorateMode
+                          ? (e) => {
+                              if (
+                                !decorateDragRef.current ||
+                                decorateDragRef.current.flowerId !== flower.id ||
+                                !stageRef.current
+                              ) {
+                                return;
+                              }
+                              const w = stageRef.current.clientWidth || 960;
+                              const dxPercent =
+                                ((e.clientX - decorateDragRef.current.startX) / w) * 100;
+                              const otherXs = Object.entries(draftSlotXMap)
+                                .filter(([id]) => id !== flower.id)
+                                .map(([, val]) => val);
+                              const nextX = clampFlowerSlotX(
+                                decorateDragRef.current.origSlotX + dxPercent,
+                                otherXs
+                              );
+                              setDraftSlotXMap((prev) => ({ ...prev, [flower.id]: nextX }));
+                            }
+                          : undefined
+                      }
+                      onPointerUp={
+                        isDecorateMode
+                          ? (e) => {
+                              if (decorateDragRef.current?.flowerId === flower.id) {
+                                e.currentTarget.releasePointerCapture(e.pointerId);
+                                decorateDragRef.current = null;
+                              }
+                            }
+                          : undefined
+                      }
                       style={{
                         left: `${leftPercent}%`,
                         bottom: `calc(150px + ${fSink}px)`,
                         height: `${fHeight}px`,
+                        transform: `translateX(-50%) scale(${fLayout.scale})`,
+                        transformOrigin: "bottom center",
                       }}
                       title={`${flower.title} (${getFlowerLabel(flower.flower_type)} · ${flower.progress}%)`}
-                      className="absolute -translate-x-1/2 z-[8] flex items-end justify-center [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)]"
+                      className={`absolute z-[8] flex items-end justify-center [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)] ${
+                        isDecorateMode
+                          ? "cursor-ew-resize ring-2 ring-dashed ring-zinc-900/70 rounded select-none"
+                          : ""
+                      }`}
                     >
                       <FlowerAssetImage
                         src={getFlowerImagePath(flower.flower_type, flower.progress)}
                         alt={flower.title}
                         className="h-full w-auto object-contain object-bottom"
                       />
+                      {waterFeedbackTarget?.type === "flower" &&
+                        waterFeedbackTarget.flowerId === flower.id && (
+                          <div className="animate-water-drop-fade pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full border border-zinc-900 bg-white p-1 shadow-[1px_1px_0px_#18181b]">
+                            <Droplets className="h-3.5 w-3.5 text-zinc-900" />
+                          </div>
+                        )}
+                      {plantFeedbackFlowerId === flower.id && (
+                        <div className="animate-plant-pop pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 flex items-center gap-0.5 rounded-full border border-zinc-900 bg-white px-1.5 py-0.5 shadow-[1px_1px_0px_#18181b]">
+                          <Sprout className="h-3.5 w-3.5 text-zinc-900" />
+                          <span className="text-[10px] font-bold text-zinc-900">
+                            톡!
+                          </span>
+                        </div>
+                      )}
                     </div>
                   );
                 })}
 
-                {/* 취미 꽃 (public/flower/, 지면선 기준 음수 오프셋, 나무보다 작은 스케일) */}
-                {hobbyFlowers.map((flower, idx) => {
-                  const fStage = getFlowerStageByProgress(flower.progress);
-                  const fHeight = getFlowerDisplayHeightPx(
-                    fStage,
-                    TREE_STAGE_HEIGHT_PX[treeStage]
-                  );
-                  const fSink = FLOWER_ROOT_SINK_PX[fStage];
-                  const sideOffset = idx % 2 === 0 ? -1 : 1;
-                  const stepIndex = Math.floor(idx / 2);
-                  const leftPercent = 50 + sideOffset * (16 + stepIndex * 7);
-
+                {/* 우체통 오브젝트 (public/mailbox.png) */}
+                {(() => {
+                  const mbLayout = resolveAssetLayout(layoutPreset, "mailbox", "mailbox");
                   return (
-                    <div
-                      key={flower.id}
-                      style={{
-                        left: `${leftPercent}%`,
-                        bottom: `calc(150px + ${fSink}px)`,
-                        height: `${fHeight}px`,
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isDecorateMode) setMailboxOpen(true);
                       }}
-                      title={`${flower.title} (${flower.progress}%)`}
-                      className="absolute -translate-x-1/2 z-[6] flex items-end pointer-events-none [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)]"
+                      title="비밀 화원 우체통"
+                      style={{
+                        ...computeGardenPlacement({
+                          baseLeftPercent: 50,
+                          offsetX: mbLayout.offsetX,
+                          rootSinkPx: mbLayout.rootSinkPx,
+                          scale: mbLayout.scale,
+                          zIndex: mbLayout.zIndex,
+                        }),
+                        pointerEvents: isDecorateMode ? "none" : undefined,
+                      }}
+                      className="absolute cursor-pointer transition-transform hover:scale-105 focus:outline-none"
                     >
-                      <GardenAssetImage
-                        src={getFlowerImagePath(flower.flower_type, flower.progress)}
-                        alt={flower.title}
-                        className="h-full w-auto object-contain object-bottom"
-                        fallbackLabel={flower.title}
-                      />
-                    </div>
+                  <img
+                    src="/mailbox.png"
+                    alt="비밀 화원 우체통"
+                    className="h-[68px] w-auto object-contain"
+                  />
+                  {arrivalQueue.length > 0 && (
+                    <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full border border-zinc-900 bg-white px-1 text-[10px] font-bold text-zinc-900 shadow-[1px_1px_0px_#18181b]">
+                      {arrivalQueue.length}
+                    </span>
+                  )}
+                </button>
                   );
-                })}
+                })()}
+
+                {/* 개미굴 오브젝트 (/animals/ant hill.png, 클릭 시 가계부 탭 이동) */}
+                {(() => {
+                  const antLayout = resolveAssetLayout(layoutPreset, "ant_hill", "ant_hill");
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isDecorateMode) switchTab("ledger");
+                      }}
+                      title={`개미굴 · 저장 자원 ${ledgers.length}건 (${totalLedgerExpense.toLocaleString("ko-KR")}원)`}
+                      style={{
+                        ...computeGardenPlacement({
+                          baseLeftPercent: 50,
+                          offsetX: antLayout.offsetX,
+                          rootSinkPx: antLayout.rootSinkPx,
+                          scale: antLayout.scale,
+                          zIndex: antLayout.zIndex,
+                        }),
+                        pointerEvents: isDecorateMode ? "none" : undefined,
+                      }}
+                      className="absolute cursor-pointer transition-transform hover:scale-105 focus:outline-none"
+                    >
+                  <img
+                    src="/animals/ant%20hill.png"
+                    alt="개미굴"
+                    className="h-[54px] w-auto object-contain"
+                  />
+                </button>
+                  );
+                })()}
+
+                {/* 상점 입양 동물 (지면선 위 배치) */}
+                {ownedShopAnimals
+                  .filter((a) => a.is_equipped !== false)
+                  .map((owned) => {
+                    const spec = SHOP_ANIMALS.find(
+                      (s) =>
+                        normalizeAssetKey(s.code) ===
+                        normalizeAssetKey(owned.animal_code)
+                    );
+                    if (!spec) return null;
+                    const shopLayout = resolveAssetLayout(layoutPreset, spec.code, "cost_animal");
+                    return (
+                      <div
+                        key={owned.id}
+                        style={computeGardenPlacement({
+                          baseLeftPercent: 50,
+                          offsetX: shopLayout.offsetX,
+                          rootSinkPx: shopLayout.rootSinkPx,
+                          scale: shopLayout.scale,
+                          zIndex: shopLayout.zIndex,
+                        })}
+                        className="pointer-events-none absolute"
+                        title={spec.name}
+                      >
+                        <img
+                          src={spec.imagePath}
+                          alt={spec.name}
+                          className="h-16 w-auto object-contain"
+                        />
+                      </div>
+                    );
+                  })}
+
+                {/* 인생 목표 팻말 오브젝트 (/sign.png) */}
+                {(() => {
+                  const signLayout = resolveAssetLayout(layoutPreset, "sign", "sign");
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isDecorateMode) setSummaryOpen(true);
+                      }}
+                      title={lifeGoalTitle ?? "인생 목표"}
+                      style={{
+                        ...computeGardenPlacement({
+                          baseLeftPercent: 50,
+                          offsetX: signLayout.offsetX,
+                          rootSinkPx: signLayout.rootSinkPx,
+                          scale: signLayout.scale,
+                          zIndex: signLayout.zIndex,
+                        }),
+                        pointerEvents: isDecorateMode ? "none" : undefined,
+                      }}
+                      className="absolute cursor-pointer transition-transform hover:scale-105 focus:outline-none"
+                    >
+                  <div className="relative flex items-center justify-center">
+                    <img
+                      src="/sign.png"
+                      alt="인생 목표 팻말"
+                      className="h-[88px] w-auto object-contain"
+                    />
+                    <div className="pointer-events-none absolute inset-x-3 top-[14%] bottom-[34%] flex items-center justify-center text-center">
+                      <span
+                        className={`whitespace-nowrap font-bold text-zinc-900 leading-none ${
+                          Array.from(signKeyword || "목표설정").length >= 5
+                            ? "text-[10px]"
+                            : "text-[12px]"
+                        }`}
+                      >
+                        {signKeyword || "목표설정"}
+                      </span>
+                    </div>
+                  </div>
+                </button>
+                  );
+                })()}
 
                 {/* 인생 목표 나무: 뿌리가 지면선 아래로 박히도록 음수 오프셋 적용 */}
                 <div
-                  style={
-                    {
-                      bottom: "calc(150px + var(--tree-offset, 0px))",
-                      "--tree-offset": `${TREE_ROOT_SINK_PX[treeStage]}px`,
-                    } as CSSProperties
-                  }
-                  className={`absolute left-1/2 -translate-x-1/2 z-[5] flex flex-col items-center pointer-events-none [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)] ${
+                  style={(() => {
+                    const tLayout = resolveTreeStageLayout(layoutPreset, treeStage, treeSpecies);
+                    return computeGardenPlacement({
+                      baseLeftPercent: 50,
+                      offsetX: tLayout.offsetX,
+                      rootSinkPx: tLayout.rootSinkPx,
+                      scale: tLayout.scale,
+                      zIndex: 2,
+                    }) as CSSProperties;
+                  })()}
+                  className={`absolute flex flex-col items-center pointer-events-none [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)] ${
                     debugBounds ? "border border-dashed border-blue-500" : ""
                   }`}
                 >
@@ -550,15 +1256,17 @@ export function SketchbookGarden({
                     <GardenAssetImage
                       src={treeImagePath}
                       alt={`${speciesLabel} ${TREE_STAGE_LABELS[treeStage]}`}
+                      autoTrim={false}
                       className="h-full w-auto object-contain object-bottom"
                       fallbackLabel={`${speciesLabel} (${TREE_STAGE_LABELS[treeStage]})`}
                     />
                   </div>
                 </div>
 
-                {/* 화원 지면선 (ground-line): bottom: 150px 고정 (나무 뿌리보다 위 레이어) */}
+                {/* 화원 지면선 (ground-line): 이용자 화면에서는 10px 아래로 조정 */}
                 <div
-                  className={`absolute inset-x-0 bottom-[150px] h-[2px] bg-neutral-900 z-10 ${
+                  style={{ bottom: `${GROUND_LINE_BOTTOM_PX - 10}px` }}
+                  className={`boil-line absolute inset-x-0 h-[2px] bg-neutral-900 z-[1] ${
                     debugBounds ? "ring-1 ring-red-500" : ""
                   }`}
                 >
@@ -569,38 +1277,33 @@ export function SketchbookGarden({
                   )}
                 </div>
 
-                {/* 지면선 아래 영역: 개미굴 라벨 + 나무 상태 배지 + 인생 목표 팻말 (뿌리와 겹치지 않게 하단 슬롯 분리) */}
-                <div
-                  style={{ top: "calc(100% - 150px + 54px)" }}
-                  className="absolute inset-x-0 z-20 flex flex-col items-center gap-2 px-2"
-                >
-                  <button
-                    type="button"
-                    onClick={() => switchTab("ledger")}
-                    className="text-[11px] text-zinc-500 hover:text-zinc-900 cursor-pointer"
-                  >
-                    개미굴 · 저장 자원 {ledgers.length}건 ({totalLedgerExpense.toLocaleString("ko-KR")}원)
-                  </button>
-
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className="border-zinc-800 bg-[#fbfaf7] text-zinc-900"
+                {/* 하단 안전 구역: 꾸미기 모드 활성화 시 배치 저장/취소/기본 배치 되돌리기 */}
+                {isDecorateMode && (
+                  <div className="absolute bottom-3 right-3 z-20 flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={resetDecorateToDefault}
+                      className="rounded-full border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100"
                     >
-                      {speciesLabel} · {TREE_STAGE_LABELS[treeStage]}
-                    </Badge>
-                    <Badge variant="outline" className="border-zinc-400 text-zinc-700">
-                      달성률 {treeProgress}%
-                    </Badge>
+                      기본 배치로 되돌리기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelDecorateMode}
+                      className="rounded-full border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingDecorate}
+                      onClick={saveDecorateMode}
+                      className="rounded-full border border-zinc-900 bg-zinc-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                    >
+                      {savingDecorate ? "저장 중..." : "배치 저장"}
+                    </button>
                   </div>
-
-                  <div className="rounded-xl border-2 border-zinc-900 bg-white px-5 py-2 text-center shadow-[2px_2px_0px_#18181b]">
-                    <p className="text-[11px] font-bold text-zinc-500">인생 목표</p>
-                    <p className="text-sm font-bold text-zinc-900">
-                      {lifeGoalTitle ?? "아직 목표가 없습니다 · 첫 나무를 심어보세요"}
-                    </p>
-                  </div>
-                </div>
+                )}
               </div>
             )}
 
@@ -746,8 +1449,33 @@ export function SketchbookGarden({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                onClick={() => setQuizShopOpen(true)}
+                className="boil-button inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span>퀴즈 · 상점</span>
+              </button>
+              {!isDecorateMode && (
+                <button
+                  type="button"
+                  onClick={enterDecorateMode}
+                  className="boil-button inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                >
+                  <span>꾸미기 모드</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setGrowthLogOpen(true)}
+                className="boil-button inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>성장 로그</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-900 bg-white px-4 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                className="boil-button inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
               >
                 <Settings className="h-3.5 w-3.5" />
                 <span>목표 · 취미 설정</span>
@@ -755,7 +1483,7 @@ export function SketchbookGarden({
               <button
                 type="button"
                 onClick={() => setWaterOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-900 bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
+                className="boil-button inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
               >
                 <Droplets className="h-3.5 w-3.5" />
                 <span>목표 기록하고 물주기</span>
@@ -764,20 +1492,24 @@ export function SketchbookGarden({
           </footer>
         </div>
 
-        {/* 우측 세로 인덱스 탭 (모든 탭 동일 높이/비율) */}
+        {/* 우측 세로 인덱스 탭 (현재 페이지 기준 앞/뒷장 단차 반영) */}
         <aside className="hidden sm:flex flex-col gap-2 pt-24 -mr-[34px] z-10">
-          {NOTEBOOK_TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
+          {NOTEBOOK_TABS.map((tab, idx) => {
+            const activeIdx = NOTEBOOK_TABS.findIndex((t) => t.id === activeTab);
+            const isActive = idx === activeIdx;
+            const isPassed = idx < activeIdx;
             return (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => switchTab(tab.id)}
                 disabled={isTurning}
-                className={`w-9 h-[76px] flex items-center justify-center rounded-r-xl border-2 border-l-0 border-zinc-900 text-xs font-semibold tracking-wider [writing-mode:vertical-rl] transition cursor-pointer ${
+                className={`w-9 h-[76px] flex items-center justify-center rounded-r-xl border-2 border-l-0 border-zinc-900 text-xs font-semibold tracking-wider [writing-mode:vertical-rl] transition-all cursor-pointer ${
                   isActive
-                    ? "bg-zinc-900 text-white shadow-[2px_2px_0px_#18181b]"
-                    : "bg-white text-zinc-800 hover:bg-zinc-100"
+                    ? "bg-zinc-900 text-white shadow-[2px_2px_0px_#18181b] translate-x-0 z-20"
+                    : isPassed
+                      ? "bg-[#f3f1eb] text-zinc-600 hover:bg-zinc-100 -translate-x-1 z-10"
+                      : "bg-white text-zinc-800 hover:bg-zinc-100 translate-x-0.5 z-10"
                 }`}
               >
                 {tab.label}
@@ -785,6 +1517,7 @@ export function SketchbookGarden({
             );
           })}
         </aside>
+      </div>
       </div>
 
       {settingsOpen && (
@@ -808,8 +1541,20 @@ export function SketchbookGarden({
           subGoals={subGoals}
           hobbyFlowers={hobbyFlowers}
           onOpenSettings={() => setSettingsOpen(true)}
-          onSaved={() => {
+          onSaved={(info) => {
             setWateringOverlay(true);
+            if (info) {
+              setWaterFeedbackTarget({
+                type: info.targetType,
+                flowerId: info.flowerId,
+              });
+              showToast(
+                info.targetType === "flower"
+                  ? `${info.flowerName ?? "취미 꽃"}에 물을 주었어요`
+                  : "인생 목표 나무에 물을 주었어요"
+              );
+              window.setTimeout(() => setWaterFeedbackTarget(null), 1200);
+            }
             router.refresh();
             setTimeout(() => {
               setWateringOverlay(false);
@@ -828,6 +1573,79 @@ export function SketchbookGarden({
           onOpenSettings={() => setSettingsOpen(true)}
         />
       )}
+
+      {toastMessage && (
+        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full border-2 border-zinc-900 bg-white px-4 py-2 text-xs font-semibold text-zinc-900 shadow-[3px_3px_0px_#18181b]">
+          {toastMessage}
+        </div>
+      )}
+
+      <GrowthCelebrationDialog
+        item={celebrationQueue[0] ?? null}
+        remainingCount={Math.max(0, celebrationQueue.length - 1)}
+        onConfirm={() => setCelebrationQueue((prev) => prev.slice(1))}
+        onOpenGrowthLog={() => {
+          setCelebrationQueue([]);
+          setGrowthLogOpen(true);
+        }}
+      />
+
+      {growthLogOpen && (
+        <GrowthLogDialog
+          open={growthLogOpen}
+          onOpenChange={setGrowthLogOpen}
+          lifeGoalTitle={lifeGoalTitle ?? "인생 목표 나무"}
+          lifeGoalTargetHours={lifeGoal?.target_hours ?? 100}
+          hobbyFlowers={hobbyFlowers}
+          activityLogs={activityLogs}
+          ledgers={ledgers}
+        />
+      )}
+
+      {mailboxOpen && (
+        <MailboxDialog
+          open={mailboxOpen}
+          onOpenChange={setMailboxOpen}
+          letters={letters}
+          isGuest={isGuestUser}
+          localToday={localToday}
+          onLetterSent={(newLetter) => {
+            setLetters((prev) => [newLetter, ...prev]);
+          }}
+        />
+      )}
+
+      {quizShopOpen && (
+        <QuizShopDialog
+          open={quizShopOpen}
+          onOpenChange={setQuizShopOpen}
+          localToday={localToday}
+          wallet={wallet}
+          ownedAnimals={ownedShopAnimals}
+          isGuest={isGuestUser}
+          onWalletChange={setWallet}
+          onOwnedAnimalsChange={setOwnedShopAnimals}
+        />
+      )}
+
+      <LetterArrivalOverlay
+        letter={arrivalQueue[0] ?? null}
+        remainingCount={Math.max(0, arrivalQueue.length - 1)}
+        onCloseAndMarkOpened={async (letterId) => {
+          await fetch("/api/letters", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: letterId }),
+          }).catch(() => null);
+          const nowIso = new Date().toISOString();
+          setLetters((prev) =>
+            prev.map((l) =>
+              l.id === letterId ? { ...l, is_opened: true, opened_at: nowIso } : l
+            )
+          );
+          setArrivalQueue((prev) => prev.slice(1));
+        }}
+      />
     </div>
   );
 }
