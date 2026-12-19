@@ -7,7 +7,7 @@ function fallbackSummarizeGoal(title: string): string {
     .replace(/\s+/g, "")
     .trim();
   const base = cleaned || title.replace(/\s+/g, "").trim() || "목표설정";
-  return Array.from(base).slice(0, 6).join("");
+  return Array.from(base).slice(0, 4).join("");
 }
 
 export async function POST(req: Request) {
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
           {
             role: "system",
             content:
-              "사용자의 인생 목표를 나무 팻말에 들어갈 1~6글자 한국어 핵심 명사/키워드로만 요약하세요. 공백, 문장부호, 말줄임표(...) 없이 1~6글자 단어만 출력하세요.",
+              "사용자의 인생 목표를 나무 팻말에 들어갈 1~4글자 한국어 핵심 명사/키워드로만 요약하세요. 공백, 문장부호, 말줄임표(...) 없이 1~4글자 단어만 출력하세요.",
           },
           { role: "user", content: title },
         ],
@@ -50,7 +50,7 @@ export async function POST(req: Request) {
     const raw = String(data?.choices?.[0]?.message?.content ?? "")
       .replace(/[^\p{L}\p{N}]/gu, "")
       .trim();
-    const keyword = Array.from(raw).slice(0, 6).join("") || fallbackSummarizeGoal(title);
+    const keyword = Array.from(raw).slice(0, 4).join("") || fallbackSummarizeGoal(title);
     return NextResponse.json({ keyword });
   } catch {
     return NextResponse.json({ keyword: fallbackSummarizeGoal(title) });

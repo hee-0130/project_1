@@ -61,6 +61,7 @@ interface GoalHobbySettingsDialogProps {
   subGoals: SubGoal[];
   hobbyFlowers: HobbyFlower[];
   onSaved: () => void;
+  onFlowerPlanted?: (info: { title: string; flowerType: string }) => void;
 }
 
 export function GoalHobbySettingsDialog({
@@ -71,6 +72,7 @@ export function GoalHobbySettingsDialog({
   subGoals,
   hobbyFlowers,
   onSaved,
+  onFlowerPlanted,
 }: GoalHobbySettingsDialogProps) {
   const supabase = createClient();
 
@@ -318,8 +320,12 @@ export function GoalHobbySettingsDialog({
       return;
     }
 
+    const plantedTitle = flowerTitle.trim();
+    const plantedType = flowerType;
     setFlowerTitle("");
     onSaved();
+    onOpenChange(false);
+    onFlowerPlanted?.({ title: plantedTitle, flowerType: plantedType });
   }
 
   async function handleDeleteFlower(flowerId: string) {

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AuthProvider } from "@/components/auth/auth-context";
+import { BgmPlayer } from "@/components/audio/bgm-player";
+import { MobileOrientationGuard } from "@/components/layout/mobile-orientation-guard";
 import { BoilFilterDefs } from "@/components/ui/boil-filter-defs";
 import "./globals.css";
 
@@ -27,7 +29,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col paper-canvas text-neutral-900">
         <BoilFilterDefs />
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          {children}
+          <BgmPlayer />
+          <MobileOrientationGuard />
+        </AuthProvider>
       </body>
     </html>
   );

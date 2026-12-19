@@ -64,7 +64,7 @@ export function GrowthCelebrationDialog({
 
   return (
     <Dialog open={Boolean(item)} onOpenChange={(open) => !open && onConfirm()}>
-      <DialogContent className="sketch-box sm:max-w-md bg-[#fbfaf7] text-zinc-900 border-2 border-zinc-900">
+      <DialogContent className="sketch-box z-[95] sm:max-w-md bg-[#fbfaf7] text-zinc-900 border-2 border-zinc-900">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-center gap-1.5 text-base font-bold text-zinc-900">
             <Sparkles className="h-4 w-4" />

@@ -240,6 +240,10 @@ export function SketchbookGarden({
   const [plantFeedbackFlowerId, setPlantFeedbackFlowerId] = useState<
     string | null
   >(null);
+  const [plantedCongrats, setPlantedCongrats] = useState<{
+    title: string;
+    flowerType: string;
+  } | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = (msg: string) => {
@@ -269,6 +273,26 @@ export function SketchbookGarden({
   const [signKeyword, setSignKeyword] = useState<string>("");
   const previewDragRef = useRef<{ startX: number; origSlotX: number } | null>(null);
   const [isDecorateMode, setIsDecorateMode] = useState(false);
+  const [hoveredFlowerId, setHoveredFlowerId] = useState<string | null>(null);
+  const [tappedFlowerId, setTappedFlowerId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isDecorateMode) {
+      setHoveredFlowerId(null);
+      setTappedFlowerId(null);
+    }
+  }, [isDecorateMode]);
+
+  useEffect(() => {
+    if (!tappedFlowerId) return;
+    const handleOutsidePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-flower-tooltip-trigger]")) return;
+      setTappedFlowerId(null);
+    };
+    document.addEventListener("pointerdown", handleOutsidePointerDown);
+    return () => document.removeEventListener("pointerdown", handleOutsidePointerDown);
+  }, [tappedFlowerId]);
   const [draftSlotXMap, setDraftSlotXMap] = useState<Record<string, number>>({});
   const [savingDecorate, setSavingDecorate] = useState(false);
   const decorateDragRef = useRef<{ flowerId: string; startX: number; origSlotX: number } | null>(null);
@@ -780,7 +804,7 @@ export function SketchbookGarden({
   return (
     <div className="min-h-screen w-full bg-[#f4f2ed] p-3 sm:p-6 flex items-center justify-center">
       {/* 스케치북 전체 프레임 + 종이 넘어가는 모션 */}
-      <div className="relative flex w-full max-w-6xl min-h-[680px]">
+      <div className="sketchbook-landscape-fit relative flex w-full max-w-6xl min-h-[680px]">
         {/* 실제 스프링 노트 5장 물리적 스택 엣지 (고정 프레임 내부 클리핑) */}
         <div
           aria-hidden="true"
@@ -1000,9 +1024,53 @@ export function SketchbookGarden({
                       ? draftSlotXMap[flower.id]
                       : baseLeftPercent;
 
+                  const isTooltipOpen =
+                    !isDecorateMode &&
+                    (hoveredFlowerId === flower.id || tappedFlowerId === flower.id);
+                  const tooltipAlignClass =
+                    leftPercent < 18
+                      ? "left-0 translate-x-0"
+                      : leftPercent > 82
+                      ? "right-0 translate-x-0"
+                      : "left-1/2 -translate-x-1/2";
+
                   return (
+                    <div key={flower.id} className="contents">
                     <div
-                      key={flower.id}
+                      data-flower-tooltip-trigger={flower.id}
+                      tabIndex={isDecorateMode ? undefined : 0}
+                      onMouseEnter={
+                        isDecorateMode ? undefined : () => setHoveredFlowerId(flower.id)
+                      }
+                      onMouseLeave={
+                        isDecorateMode
+                          ? undefined
+                          : () =>
+                              setHoveredFlowerId((prev) =>
+                                prev === flower.id ? null : prev
+                              )
+                      }
+                      onFocus={
+                        isDecorateMode ? undefined : () => setHoveredFlowerId(flower.id)
+                      }
+                      onBlur={
+                        isDecorateMode
+                          ? undefined
+                          : () =>
+                              setHoveredFlowerId((prev) =>
+                                prev === flower.id ? null : prev
+                              )
+                      }
+                      onClick={
+                        isDecorateMode
+                          ? undefined
+                          : (e) => {
+                              e.stopPropagation();
+                              setTappedFlowerId((prev) =>
+                                prev === flower.id ? null : flower.id
+                              );
+                            }
+                      }
                       onPointerDown={
                         isDecorateMode
                           ? (e) => {
@@ -1082,6 +1150,38 @@ export function SketchbookGarden({
                           </span>
                         </div>
                       )}
+                    </div>
+                    {isTooltipOpen && (
+                      <div
+                        role="tooltip"
+                        style={{
+                          left: `${leftPercent}%`,
+                          bottom: `calc(150px + ${fSink + fHeight * fLayout.scale + 10}px)`,
+                        }}
+                        className="pointer-events-none absolute z-[60] -translate-x-1/2"
+                      >
+                        <div
+                          className={`relative min-w-[136px] max-w-[180px] rounded-xl border border-zinc-900 bg-[#fbfaf7] px-2.5 py-2 text-left shadow-[2px_2px_0px_#18181b] ${tooltipAlignClass}`}
+                        >
+                          <p className="text-[10px] font-medium text-zinc-500 leading-tight">
+                            {getFlowerLabel(flower.flower_type)}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs font-bold text-zinc-900 leading-tight">
+                            {flower.title}
+                          </p>
+                          <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold text-zinc-700">
+                            <span>달성률</span>
+                            <span className="tabular-nums">{flower.progress}%</span>
+                          </div>
+                          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full border border-zinc-900/70 bg-white">
+                            <div
+                              className="h-full bg-zinc-900 transition-all"
+                              style={{ width: `${Math.max(0, Math.min(100, flower.progress))}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     </div>
                   );
                 })}
@@ -1216,13 +1316,9 @@ export function SketchbookGarden({
                     />
                     <div className="pointer-events-none absolute inset-x-3 top-[14%] bottom-[34%] flex items-center justify-center text-center">
                       <span
-                        className={`whitespace-nowrap font-bold text-zinc-900 leading-none ${
-                          Array.from(signKeyword || "목표설정").length >= 5
-                            ? "text-[10px]"
-                            : "text-[12px]"
-                        }`}
+                        className="whitespace-nowrap font-bold text-zinc-900 leading-none text-[12px]"
                       >
-                        {signKeyword || "목표설정"}
+                        {Array.from(signKeyword || "목표설정").slice(0, 4).join("")}
                       </span>
                     </div>
                   </div>
@@ -1529,6 +1625,7 @@ export function SketchbookGarden({
           subGoals={subGoals}
           hobbyFlowers={hobbyFlowers}
           onSaved={() => router.refresh()}
+          onFlowerPlanted={(info) => setPlantedCongrats(info)}
         />
       )}
 
@@ -1589,6 +1686,44 @@ export function SketchbookGarden({
           setGrowthLogOpen(true);
         }}
       />
+
+      {plantedCongrats && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="취미 꽃 심기 축하"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/35 px-4 backdrop-blur-[1px]"
+          onClick={() => setPlantedCongrats(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-2xl border-2 border-zinc-900 bg-[#fbfaf7] p-6 text-center shadow-[6px_6px_0px_#18181b]"
+          >
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border-2 border-zinc-900 bg-white">
+              <Sprout className="h-6 w-6 text-zinc-900" />
+            </div>
+            <p className="text-xs font-semibold text-zinc-500">
+              {getFlowerLabel(plantedCongrats.flowerType)}
+            </p>
+            <h3 className="mt-1 text-lg font-bold text-zinc-900">
+              새 취미 꽃을 심었어요!
+            </h3>
+            <p className="mt-2 text-sm text-zinc-700">
+              <span className="font-bold text-zinc-900">
+                &ldquo;{plantedCongrats.title}&rdquo;
+              </span>{" "}
+              씨앗이 화원에 자리 잡았습니다.
+            </p>
+            <button
+              type="button"
+              onClick={() => setPlantedCongrats(null)}
+              className="mt-5 w-full rounded-xl border-2 border-zinc-900 bg-zinc-900 py-2 text-sm font-bold text-white transition hover:bg-zinc-800 cursor-pointer"
+            >
+              화원에서 확인하기
+            </button>
+          </div>
+        </div>
+      )}
 
       {growthLogOpen && (
         <GrowthLogDialog

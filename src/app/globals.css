@@ -396,3 +396,18 @@
 .boil-line {
   filter: url(#rough-line-fixed);
 }
+
+/* 모바일 가로 모드에서 스케치북(좌측 스프링·우측 인덱스 탭·540px 스테이지) 뷰포트 피팅 */
+@media (max-height: 560px) and (orientation: landscape) {
+  .sketchbook-landscape-fit {
+    zoom: 0.56;
+    margin-inline: auto;
+  }
+}
+
+@media (max-height: 400px) and (orientation: landscape) {
+  .sketchbook-landscape-fit {
+    zoom: 0.46;
+    margin-inline: auto;
+  }
+}
