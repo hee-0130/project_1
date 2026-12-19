@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isAdminSessionValid } from "@/lib/auth/admin-session";
@@ -11,6 +12,9 @@ import {
   DEFAULT_GARDEN_LAYOUT_PRESET,
   mergeGardenLayoutPreset,
 } from "@/lib/garden/layout-presets";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 async function verifyAdmin() {
   const hasAdminCookie = await isAdminSessionValid();
@@ -52,13 +56,20 @@ export async function GET() {
   const flowerSpecies = collectFlowerSpeciesFromPublic();
   const treeSpecies = collectTreeSpeciesFromPublic();
 
-  return NextResponse.json({
-    preset,
-    assets,
-    flowerSpecies,
-    treeSpecies,
-    updatedAt: data?.updated_at ?? null,
-  });
+  return NextResponse.json(
+    {
+      preset,
+      assets,
+      flowerSpecies,
+      treeSpecies,
+      updatedAt: data?.updated_at ?? null,
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    }
+  );
 }
 
 export async function PUT(request: Request) {
@@ -94,6 +105,9 @@ export async function PUT(request: Request) {
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  revalidatePath("/garden");
+  revalidatePath("/api/garden/layout");
 
   return NextResponse.json({
     preset: mergeGardenLayoutPreset(data.layout_json),

@@ -5,6 +5,9 @@ import {
   mergeGardenLayoutPreset,
 } from "@/lib/garden/layout-presets";
 
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 export async function GET() {
   try {
     const admin = createAdminClient();
@@ -18,10 +21,17 @@ export async function GET() {
       ? mergeGardenLayoutPreset(data.layout_json)
       : DEFAULT_GARDEN_LAYOUT_PRESET;
 
-    return NextResponse.json({
-      preset,
-      updatedAt: data?.updated_at ?? null,
-    });
+    return NextResponse.json(
+      {
+        preset,
+        updatedAt: data?.updated_at ?? null,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, no-cache, must-revalidate",
+        },
+      }
+    );
   } catch {
     return NextResponse.json({
       preset: DEFAULT_GARDEN_LAYOUT_PRESET,
