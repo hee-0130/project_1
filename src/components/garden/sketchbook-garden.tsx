@@ -157,13 +157,17 @@ function AnimalSprite({
           zIndex: effZIndex,
         };
 
+  const activePositionStyle = reacting
+    ? { ...positionStyle, zIndex: 999 }
+    : positionStyle;
+
   return (
     <div
-      style={positionStyle}
+      style={activePositionStyle}
       className={`absolute ${debugBounds ? "border border-dashed border-red-500" : ""}`}
     >
       {reacting && (
-        <div className="mb-1 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-900 shadow-xs">
+        <div className="relative z-[999] mb-1 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-900 shadow-xs">
           {animal.speech}
         </div>
       )}
@@ -275,6 +279,9 @@ export function SketchbookGarden({
   const [isDecorateMode, setIsDecorateMode] = useState(false);
   const [hoveredFlowerId, setHoveredFlowerId] = useState<string | null>(null);
   const [tappedFlowerId, setTappedFlowerId] = useState<string | null>(null);
+  const [reactingShopAnimalId, setReactingShopAnimalId] = useState<string | null>(
+    null
+  );
 
   useEffect(() => {
     if (isDecorateMode) {
@@ -1264,24 +1271,57 @@ export function SketchbookGarden({
                     );
                     if (!spec) return null;
                     const shopLayout = resolveAssetLayout(layoutPreset, spec.code, "cost_animal");
+                    const isShopReacting = reactingShopAnimalId === owned.id;
+                    const shopSpeechMap: Record<string, string> = {
+                      cat: "야옹~ 오늘도 같이 쉬어가자!",
+                      dog: "멍멍! 오늘 목표도 응원해!",
+                      "nine-tailed fox": "여우의 행운이 함께할 거야!",
+                      unicorn: "반짝이는 꿈이 곧 이루어질 거야!",
+                    };
+                    const shopSpeech =
+                      shopSpeechMap[normalizeAssetKey(spec.code)] ??
+                      `${spec.name}이(가) 반갑게 인사해요!`;
+                    const shopPlacement = computeGardenPlacement({
+                      baseLeftPercent: 50,
+                      offsetX: shopLayout.offsetX,
+                      rootSinkPx: shopLayout.rootSinkPx,
+                      scale: shopLayout.scale,
+                      zIndex: isShopReacting ? 999 : shopLayout.zIndex,
+                    });
+
                     return (
                       <div
                         key={owned.id}
-                        style={computeGardenPlacement({
-                          baseLeftPercent: 50,
-                          offsetX: shopLayout.offsetX,
-                          rootSinkPx: shopLayout.rootSinkPx,
-                          scale: shopLayout.scale,
-                          zIndex: shopLayout.zIndex,
-                        })}
-                        className="pointer-events-none absolute"
-                        title={spec.name}
+                        style={shopPlacement}
+                        className={`absolute ${isDecorateMode ? "pointer-events-none" : ""}`}
+                        title={`${spec.name} (클릭해서 인사하기)`}
                       >
-                        <img
-                          src={spec.imagePath}
-                          alt={spec.name}
-                          className="h-16 w-auto object-contain"
-                        />
+                        {isShopReacting && (
+                          <div className="relative z-[999] mb-1 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-900 shadow-xs">
+                            {shopSpeech}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isDecorateMode) return;
+                            setReactingShopAnimalId(owned.id);
+                            window.setTimeout(() => {
+                              setReactingShopAnimalId((prev) =>
+                                prev === owned.id ? null : prev
+                              );
+                            }, 1800);
+                          }}
+                          className={`block cursor-pointer transition-transform duration-200 ${
+                            isShopReacting ? "-translate-y-2 scale-105" : "hover:scale-105"
+                          }`}
+                        >
+                          <img
+                            src={spec.imagePath}
+                            alt={spec.name}
+                            className="h-16 w-auto object-contain"
+                          />
+                        </button>
                       </div>
                     );
                   })}
