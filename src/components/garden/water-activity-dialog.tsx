@@ -6,6 +6,11 @@ import {
   FLOWER_STAGE_LABELS,
   getFlowerStageByProgress,
 } from "@/lib/garden/flowers";
+import {
+  computeProgressWithInvestment,
+  FLOWER_INVESTMENT_CAP_PERCENT,
+  TREE_INVESTMENT_CAP_PERCENT,
+} from "@/lib/garden/investment-progress";
 import type {
   ActivityTargetType,
   HobbyFlower,
@@ -241,16 +246,36 @@ export function WaterActivityDialog({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label>항목 선택</Label>
-                {selectedItem && (
-                  <span className="text-[11px] text-zinc-500">
-                    {targetType === "hobby"
-                      ? `${FLOWER_STAGE_LABELS[getFlowerStageByProgress(selectedItem.progress)]} · `
-                      : ""}
-                    달성률 {selectedItem.progress}% · {selectedItem.logged_minutes}분 /{" "}
-                    {selectedItem.target_hours}시간 · 누적 투자{" "}
-                    {(selectedItem.bonus_amount ?? 0).toLocaleString("ko-KR")}원
-                  </span>
-                )}
+                {selectedItem && (() => {
+                  const breakdown = computeProgressWithInvestment({
+                    loggedMinutes: selectedItem.logged_minutes,
+                    bonusAmount: selectedItem.bonus_amount,
+                    targetHours: selectedItem.target_hours,
+                    capPercent:
+                      targetType === "hobby"
+                        ? FLOWER_INVESTMENT_CAP_PERCENT
+                        : TREE_INVESTMENT_CAP_PERCENT,
+                  });
+                  return (
+                    <span className="text-[11px] text-zinc-500">
+                      {targetType === "hobby"
+                        ? `${FLOWER_STAGE_LABELS[getFlowerStageByProgress(selectedItem.progress)]} · `
+                        : ""}
+                      달성률 {selectedItem.progress}%
+                      {breakdown.investmentProgress > 0 && (
+                        <span className="font-semibold text-emerald-700">
+                          {" "}
+                          (시간 {breakdown.timeProgress}% + 투자 +{breakdown.investmentProgress}%)
+                        </span>
+                      )}
+                      {" · "}
+                      {selectedItem.logged_minutes}분 / {selectedItem.target_hours}시간
+                      {(selectedItem.bonus_amount ?? 0) > 0 && (
+                        <> · 투자 {(selectedItem.bonus_amount ?? 0).toLocaleString("ko-KR")}원</>
+                      )}
+                    </span>
+                  );
+                })()}
               </div>
               <Select
                 value={targetId}
@@ -330,6 +355,10 @@ export function WaterActivityDialog({
             </div>
 
             {error && <p className="text-xs text-red-600">{error}</p>}
+
+            <p className="text-[11px] text-zinc-500">
+              10,000원 = 30분 환산 · 나무 최대 {TREE_INVESTMENT_CAP_PERCENT}%, 꽃 최대 {FLOWER_INVESTMENT_CAP_PERCENT}%
+            </p>
 
             <div className="flex justify-end gap-2 pt-2">
               <Button

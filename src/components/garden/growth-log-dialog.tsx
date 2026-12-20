@@ -10,6 +10,11 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { getTreeStageByProgress } from "@/lib/garden/assets";
+import {
+  computeProgressWithInvestment,
+  FLOWER_INVESTMENT_CAP_PERCENT,
+  TREE_INVESTMENT_CAP_PERCENT,
+} from "@/lib/garden/investment-progress";
 import type { ActivityLog, HobbyFlower, Ledger, LifeGoal, SubGoal } from "@/lib/types/garden";
 
 interface GrowthLogDialogProps {
@@ -32,8 +37,10 @@ interface TimelineEntry {
   date: string;
   kind: "tree" | "flower";
   targetName: string;
+  subGoalName?: string;
   minutes: number;
   amount: number;
+  gardenDeltaPercent: number;
   note?: string | null;
   badge?: "심기 완료" | "나무 단계 상승" | "꽃 단계 상승";
 }
@@ -87,15 +94,17 @@ export function GrowthLogDialog({
     );
 
     const treeMinutesMap = new Map<string, number>();
+    const treeAmountMap = new Map<string, number>();
     const treeStageMap = new Map<string, number>();
     const flowerMinutesMap = new Map<string, number>();
+    const flowerAmountMap = new Map<string, number>();
     const flowerStageMap = new Map<string, number>();
 
     const entries: TimelineEntry[] = [];
 
     for (const log of sortedAsc) {
       const linkedLedger = ledgerByActivityId.get(log.id);
-      const amount = linkedLedger ? linkedLedger.amount : 0;
+      const amount = linkedLedger ? linkedLedger.amount : (log.detected_amount ?? 0);
       const minutes = log.minutes ?? 0;
 
       if (log.target_type === "sub_goal") {
@@ -110,14 +119,28 @@ export function GrowthLogDialog({
         const targetTitle = goal?.title ?? (isBeforeCurrentGoal ? "이전 나무 기록" : lifeGoalTitle || "인생 목표 나무");
         const targetHours = goal?.target_hours ?? lifeGoalTargetHours;
 
-        const nextTreeMinutes = (treeMinutesMap.get(goalId) ?? 0) + minutes;
+        const prevTreeMinutes = treeMinutesMap.get(goalId) ?? 0;
+        const prevTreeAmount = treeAmountMap.get(goalId) ?? 0;
+        const nextTreeMinutes = prevTreeMinutes + minutes;
+        const nextTreeAmount = prevTreeAmount + amount;
         treeMinutesMap.set(goalId, nextTreeMinutes);
+        treeAmountMap.set(goalId, nextTreeAmount);
+
+        const prevRes = computeProgressWithInvestment({
+          loggedMinutes: prevTreeMinutes,
+          bonusAmount: prevTreeAmount,
+          targetHours,
+          capPercent: TREE_INVESTMENT_CAP_PERCENT,
+        });
+        const nextRes = computeProgressWithInvestment({
+          loggedMinutes: nextTreeMinutes,
+          bonusAmount: nextTreeAmount,
+          targetHours,
+          capPercent: TREE_INVESTMENT_CAP_PERCENT,
+        });
+
         const prevTreeStage = treeStageMap.get(goalId) ?? 1;
-        const progress = Math.min(
-          100,
-          (nextTreeMinutes / Math.max(1, targetHours * 60)) * 100
-        );
-        const nextStage = getTreeStageByProgress(progress);
+        const nextStage = getTreeStageByProgress(nextRes.totalProgress);
         const rose = nextStage > prevTreeStage;
         treeStageMap.set(goalId, nextStage);
 
@@ -126,8 +149,10 @@ export function GrowthLogDialog({
           date: log.logged_at,
           kind: "tree",
           targetName: targetTitle,
+          subGoalName: sub?.title,
           minutes,
           amount,
+          gardenDeltaPercent: Math.max(0, nextRes.totalProgress - prevRes.totalProgress),
           note: log.note ?? linkedLedger?.memo,
           badge: rose ? "나무 단계 상승" : undefined,
         });
@@ -136,10 +161,28 @@ export function GrowthLogDialog({
         if (!flower) continue; // is_planted === false 제외
 
         const prevMin = flowerMinutesMap.get(flower.id) ?? 0;
+        const prevAmt = flowerAmountMap.get(flower.id) ?? 0;
         const prevStage = flowerStageMap.get(flower.id) ?? 1;
         const nextMin = prevMin + minutes;
-        const nextStage = getFlowerStage(nextMin, flower.target_hours ?? 20);
+        const nextAmt = prevAmt + amount;
+        const flowerTargetHours = flower.target_hours ?? 20;
+
+        const prevRes = computeProgressWithInvestment({
+          loggedMinutes: prevMin,
+          bonusAmount: prevAmt,
+          targetHours: flowerTargetHours,
+          capPercent: FLOWER_INVESTMENT_CAP_PERCENT,
+        });
+        const nextRes = computeProgressWithInvestment({
+          loggedMinutes: nextMin,
+          bonusAmount: nextAmt,
+          targetHours: flowerTargetHours,
+          capPercent: FLOWER_INVESTMENT_CAP_PERCENT,
+        });
+
+        const nextStage = Math.min(3, Math.max(1, getTreeStageByProgress(nextRes.totalProgress)));
         flowerMinutesMap.set(flower.id, nextMin);
+        flowerAmountMap.set(flower.id, nextAmt);
         flowerStageMap.set(flower.id, nextStage);
 
         entries.push({
@@ -149,6 +192,7 @@ export function GrowthLogDialog({
           targetName: flower.title,
           minutes,
           amount,
+          gardenDeltaPercent: Math.max(0, nextRes.totalProgress - prevRes.totalProgress),
           note: log.note ?? linkedLedger?.memo,
           badge: nextStage > prevStage ? "꽃 단계 상승" : undefined,
         });
@@ -165,6 +209,7 @@ export function GrowthLogDialog({
           targetName: flower.title,
           minutes: 0,
           amount: 0,
+          gardenDeltaPercent: 0,
           badge: "심기 완료",
         });
       }
@@ -250,6 +295,11 @@ export function GrowthLogDialog({
                       <span className="text-xs font-bold text-zinc-900 truncate">
                         {item.targetName}
                       </span>
+                      {item.subGoalName && (
+                        <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
+                          {item.subGoalName}
+                        </span>
+                      )}
                       {item.badge && (
                         <span className="rounded-full border border-zinc-900 bg-[#fbfaf7] px-2 py-0.5 text-[10px] font-semibold text-zinc-900">
                           {item.badge}
@@ -278,6 +328,11 @@ export function GrowthLogDialog({
                     {item.amount > 0 && (
                       <div className="text-zinc-500">
                         {item.amount.toLocaleString()}원
+                      </div>
+                    )}
+                    {item.gardenDeltaPercent > 0 && (
+                      <div className="text-[10px] font-semibold text-emerald-700">
+                        전체 화원 +{item.gardenDeltaPercent}%
                       </div>
                     )}
                   </div>

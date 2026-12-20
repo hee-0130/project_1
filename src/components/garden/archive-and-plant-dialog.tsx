@@ -39,7 +39,6 @@ export function ArchiveAndPlantDialog({
   if (!open) return null;
 
   const handleAddSubGoal = () => {
-    if (subGoals.length >= 8) return;
     setSubGoals((prev) => [...prev, { title: "", target_hours: 20 }]);
   };
 
@@ -213,18 +212,16 @@ export function ArchiveAndPlantDialog({
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="text-xs font-semibold text-[#4c5340]">
-                새 세부 목표 (최대 8개)
+                새 세부 목표
               </label>
-              {subGoals.length < 8 && (
-                <button
-                  type="button"
-                  onClick={handleAddSubGoal}
-                  className="inline-flex items-center gap-1 rounded-md bg-[#e8efd9] px-2 py-1 text-xs font-semibold text-[#466424] hover:bg-[#dbe6c5]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  추가
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleAddSubGoal}
+                className="inline-flex items-center gap-1 rounded-md bg-[#e8efd9] px-2 py-1 text-xs font-semibold text-[#466424] hover:bg-[#dbe6c5]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                추가
+              </button>
             </div>
             <div className="space-y-2">
               {subGoals.map((sg, idx) => (

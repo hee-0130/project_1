@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { ANIMAL_CATALOG, getTreeStageByProgress } from "@/lib/garden/assets";
+import { ANIMAL_CATALOG } from "@/lib/garden/assets";
+import {
+  recalculateHobbyFlower,
+  recalculateSubGoalAndLifeGoal,
+} from "@/lib/garden/recalculate";
 import { parseAmountFromNote } from "@/lib/garden/amount-parser";
 
 const logSchema = z.object({
@@ -93,89 +97,39 @@ export async function POST(request: Request) {
     let updatedTreeStage = 1;
     let hasLifeGoal = false;
 
-    // 2. 대상 및 상위 목표 성장률 재계산
+    // 2. 금액 감지 시 개미굴 가계부 자동 반영 (재계산 전에 먼저 저장)
+    if (detectedAmount !== null && auto_ledger) {
+      await supabase.from("ledgers").insert({
+        user_id: user.id,
+        flow_type: "expense",
+        category: target_type === "sub_goal" ? "goal" : "hobby",
+        linked_type: target_type === "sub_goal" ? "sub_goal" : "hobby_flower",
+        linked_id: target_id,
+        source: "activity_auto",
+        amount: detectedAmount,
+        memo: note.trim(),
+        spent_at: new Date().toISOString().slice(0, 10),
+      });
+    }
+
+    // 3. 대상 및 상위 목표 성장률 단일 재계산
     if (target_type === "sub_goal") {
-      const sub = prefetchedSub;
-
-      if (sub) {
-        const nextLogged = sub.logged_minutes + minutes;
-        const nextProgress = Math.min(
-          100,
-          Math.round((nextLogged / (sub.target_hours * 60)) * 100)
-        );
-        await supabase
-          .from("sub_goals")
-          .update({
-            logged_minutes: nextLogged,
-            progress: nextProgress,
-            is_completed: sub.is_completed || nextProgress >= 100,
-            ...(detectedAmount && auto_ledger
-              ? { bonus_amount: (sub.bonus_amount ?? 0) + detectedAmount }
-              : {}),
-          })
-          .eq("id", sub.id)
-          .eq("user_id", user.id);
-
+      await recalculateSubGoalAndLifeGoal(supabase, user.id, target_id);
+      if (snapshotLifeGoalId) {
         const { data: goal } = await supabase
           .from("life_goals")
-          .select("*")
-          .eq("id", sub.life_goal_id)
+          .select("growth_stage")
+          .eq("id", snapshotLifeGoalId)
           .eq("user_id", user.id)
           .maybeSingle();
 
         if (goal) {
           hasLifeGoal = true;
-          const nextGoalLogged = goal.logged_minutes + minutes;
-          const nextGoalProgress = Math.min(
-            100,
-            Math.round((nextGoalLogged / (goal.target_hours * 60)) * 100)
-          );
-          updatedTreeStage = getTreeStageByProgress(nextGoalProgress);
-
-          await supabase
-            .from("life_goals")
-            .update({
-              logged_minutes: nextGoalLogged,
-              progress: nextGoalProgress,
-              growth_stage: updatedTreeStage,
-              ...(nextGoalProgress >= 100 && !goal.completed_at
-                ? { completed_at: new Date().toISOString() }
-                : {}),
-              ...(detectedAmount && auto_ledger
-                ? { bonus_amount: (goal.bonus_amount ?? 0) + detectedAmount }
-                : {}),
-            })
-            .eq("id", goal.id)
-            .eq("user_id", user.id);
+          updatedTreeStage = goal.growth_stage;
         }
       }
     } else {
-      const { data: flower } = await supabase
-        .from("hobby_flowers")
-        .select("*")
-        .eq("id", target_id)
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-      if (flower) {
-        const nextLogged = flower.logged_minutes + minutes;
-        const nextProgress = Math.min(
-          100,
-          Math.round((nextLogged / (flower.target_hours * 60)) * 100)
-        );
-        await supabase
-          .from("hobby_flowers")
-          .update({
-            logged_minutes: nextLogged,
-            progress: nextProgress,
-            growth_stage: getTreeStageByProgress(nextProgress),
-            ...(detectedAmount && auto_ledger
-              ? { bonus_amount: (flower.bonus_amount ?? 0) + detectedAmount }
-              : {}),
-          })
-          .eq("id", flower.id)
-          .eq("user_id", user.id);
-      }
+      await recalculateHobbyFlower(supabase, user.id, target_id);
 
       const { data: goal } = await supabase
         .from("life_goals")
@@ -189,21 +143,6 @@ export async function POST(request: Request) {
         hasLifeGoal = true;
         updatedTreeStage = goal.growth_stage;
       }
-    }
-
-    // 3. 금액 감지 시 개미굴 가계부 자동 반영
-    if (detectedAmount !== null && auto_ledger) {
-      await supabase.from("ledgers").insert({
-        user_id: user.id,
-        flow_type: "expense",
-        category: target_type === "sub_goal" ? "goal" : "hobby",
-        linked_type: target_type === "sub_goal" ? "sub_goal" : "hobby_flower",
-        linked_id: target_id,
-        source: "activity_auto",
-        amount: detectedAmount,
-        memo: note.trim(),
-        spent_at: new Date().toISOString().slice(0, 10),
-      });
     }
 
     // 4. 성장 조건별 방문객(garden_visitors) 해금 갱신

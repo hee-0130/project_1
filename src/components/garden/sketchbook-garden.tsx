@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { Droplets, History, Settings, ShoppingBag, Sprout } from "lucide-react";
+import {
+  computeProgressWithInvestment,
+  FLOWER_INVESTMENT_CAP_PERCENT,
+} from "@/lib/garden/investment-progress";
 import type {
   ActivityLog,
   Diary,
@@ -1387,7 +1391,23 @@ export function SketchbookGarden({
                           </p>
                           <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold text-zinc-700">
                             <span>달성률</span>
-                            <span className="tabular-nums">{flower.progress}%</span>
+                            <span className="tabular-nums">
+                              {flower.progress}%
+                              {(() => {
+                                const b = computeProgressWithInvestment({
+                                  loggedMinutes: flower.logged_minutes,
+                                  bonusAmount: flower.bonus_amount,
+                                  targetHours: flower.target_hours,
+                                  capPercent: FLOWER_INVESTMENT_CAP_PERCENT,
+                                });
+                                return b.investmentProgress > 0 ? (
+                                  <span className="text-emerald-700">
+                                    {" "}
+                                    (시간 {b.timeProgress}% + 투자 +{b.investmentProgress}%)
+                                  </span>
+                                ) : null;
+                              })()}
+                            </span>
                           </div>
                           <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full border border-zinc-900/70 bg-white">
                             <div

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { recalculateLinkedTarget } from "@/lib/garden/recalculate";
 
 const createLedgerSchema = z.object({
   flow_type: z.enum(["income", "expense"]),
@@ -118,6 +119,13 @@ export async function POST(request: Request) {
     if (error) {
       return NextResponse.json({ error: "가계부 등록 실패" }, { status: 500 });
     }
+
+    await recalculateLinkedTarget(
+      supabase,
+      user.id,
+      data.linked_type,
+      data.linked_id
+    );
 
     return NextResponse.json({ ledger: data });
   } catch {

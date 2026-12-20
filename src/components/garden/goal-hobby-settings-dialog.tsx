@@ -266,11 +266,10 @@ export function GoalHobbySettingsDialog({
       goalId = inserted.id;
     }
 
-    // 선택된 세부 목표 저장 (최대 8개)
+    // 선택된 세부 목표 저장
     if (goalId) {
       const activeSteps = steps
-        .filter((s) => s.included && s.title.trim())
-        .slice(0, 8);
+        .filter((s) => s.included && s.title.trim());
 
       await supabase
         .from("sub_goals")
@@ -524,7 +523,6 @@ export function GoalHobbySettingsDialog({
                     size="sm"
                     variant="outline"
                     onClick={handleAddManualStep}
-                    disabled={steps.length >= 8}
                     className="h-8 border-zinc-800 rounded-lg text-xs gap-1"
                   >
                     <Plus className="h-3.5 w-3.5" />

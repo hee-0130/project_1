@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { recalculateLinkedTarget } from "@/lib/garden/recalculate";
 
 const updateLedgerSchema = z.object({
   flow_type: z.enum(["income", "expense"]).optional(),
@@ -38,6 +39,13 @@ export async function PATCH(
       );
     }
 
+    const { data: prevLedger } = await supabase
+      .from("ledgers")
+      .select("linked_type, linked_id")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
     const { data: updated, error } = await supabase
       .from("ledgers")
       .update({
@@ -69,6 +77,25 @@ export async function PATCH(
         .eq("target_id", updated.linked_id)
         .eq("note", updated.memo);
     }
+
+    if (
+      prevLedger &&
+      (prevLedger.linked_type !== updated.linked_type ||
+        prevLedger.linked_id !== updated.linked_id)
+    ) {
+      await recalculateLinkedTarget(
+        supabase,
+        user.id,
+        prevLedger.linked_type,
+        prevLedger.linked_id
+      );
+    }
+    await recalculateLinkedTarget(
+      supabase,
+      user.id,
+      updated.linked_type,
+      updated.linked_id
+    );
 
     return NextResponse.json({ ledger: updated });
   } catch {
@@ -126,6 +153,15 @@ export async function DELETE(
         .eq("target_type", targetType)
         .eq("target_id", existing.linked_id)
         .eq("note", existing.memo);
+    }
+
+    if (existing) {
+      await recalculateLinkedTarget(
+        supabase,
+        user.id,
+        existing.linked_type,
+        existing.linked_id
+      );
     }
 
     return NextResponse.json({ ok: true });
