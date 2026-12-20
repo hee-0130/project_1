@@ -7,7 +7,8 @@ export type GardenAssetKind =
   | "ant_hill"
   | "little_bird"
   | "animal"
-  | "cost_animal";
+  | "cost_animal"
+  | "reward_animal";
 
 export interface AssetLayout {
   offsetX: number;
@@ -67,6 +68,7 @@ export const DEFAULT_GARDEN_LAYOUT_PRESET: GardenLayoutPreset = {
     little_bird: { offsetX: 0, rootSinkPx: 0, scale: 1, zIndex: 25, kind: "little_bird" },
     snail: { offsetX: 0, rootSinkPx: 0, scale: 1, zIndex: 20, kind: "animal" },
     little_owl: { offsetX: 0, rootSinkPx: 0, scale: 1, zIndex: 20, kind: "animal" },
+    pig: { offsetX: 0, rootSinkPx: 0, scale: 1, zIndex: 20, kind: "reward_animal" },
   },
   treeStages: {
     1: { rootSinkPx: TREE_ROOT_SINK_PX[1], scale: 1, offsetX: 0 },

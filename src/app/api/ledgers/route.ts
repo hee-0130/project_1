@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const createLedgerSchema = z.object({
   flow_type: z.enum(["income", "expense"]),
-  category: z.enum(["goal", "hobby", "living", "etc"]),
+  category: z.enum(["goal", "hobby", "living", "etc", "saving"]),
   linked_type: z
     .enum(["none", "life_goal", "sub_goal", "hobby_flower"])
     .optional()

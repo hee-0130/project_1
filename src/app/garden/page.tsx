@@ -26,20 +26,32 @@ export default async function GardenPage() {
   }
 
   const [
-    { data: lifeGoals },
-    { data: subGoals },
+    { data: activeLifeGoals },
+    { data: archivedLifeGoals },
+    { data: allSubGoals },
     { data: hobbyFlowers },
     { data: diaries },
     { data: visitors },
     { data: activityLogs },
     { data: ledgers },
+    { data: userLayouts },
+    { data: pigAnimalRow },
+    { data: savingsGoalRow },
   ] = await Promise.all([
     supabase
       .from("life_goals")
       .select("*")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: true })
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
       .limit(1)
+      .returns<LifeGoal[]>(),
+    supabase
+      .from("life_goals")
+      .select("*")
+      .eq("user_id", user.id)
+      .eq("status", "archived")
+      .order("archived_at", { ascending: false })
       .returns<LifeGoal[]>(),
     supabase
       .from("sub_goals")
@@ -79,18 +91,42 @@ export default async function GardenPage() {
       .order("spent_at", { ascending: false })
       .order("created_at", { ascending: false })
       .returns<Ledger[]>(),
+    supabase
+      .from("user_animal_layouts")
+      .select("animal_key, offset_x, root_sink_px, scale, z_index")
+      .eq("user_id", user.id),
+    supabase
+      .from("user_animals")
+      .select("species_code")
+      .eq("user_id", user.id)
+      .eq("species_code", "pig")
+      .maybeSingle(),
+    supabase
+      .from("savings_goals")
+      .select("unlocked_at")
+      .eq("user_id", user.id)
+      .maybeSingle(),
   ]);
+
+  const activeGoal = activeLifeGoals?.[0] ?? null;
+  const activeSubGoals = activeGoal
+    ? (allSubGoals ?? []).filter((sg) => sg.life_goal_id === activeGoal.id)
+    : [];
 
   return (
     <SketchbookGarden
       userId={user.id}
-      lifeGoal={lifeGoals?.[0] ?? null}
-      subGoals={subGoals ?? []}
+      lifeGoal={activeGoal}
+      archivedGoals={archivedLifeGoals ?? []}
+      subGoals={activeSubGoals}
+      allSubGoals={allSubGoals ?? []}
       hobbyFlowers={hobbyFlowers ?? []}
       diaries={diaries ?? []}
       unlockedVisitors={visitors ?? []}
       activityLogs={activityLogs ?? []}
       ledgers={ledgers ?? []}
+      userLayouts={userLayouts ?? []}
+      pigUnlocked={Boolean(pigAnimalRow || savingsGoalRow?.unlocked_at)}
     />
   );
 }

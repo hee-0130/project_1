@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import type {
   HobbyFlower,
@@ -35,6 +35,7 @@ interface LedgerPanelProps {
   subGoals: SubGoal[];
   hobbyFlowers: HobbyFlower[];
   onUpdated: () => void;
+  onGoToGarden?: () => void;
 }
 
 export function LedgerPanel({
@@ -43,6 +44,7 @@ export function LedgerPanel({
   subGoals,
   hobbyFlowers,
   onUpdated,
+  onGoToGarden,
 }: LedgerPanelProps) {
   const today = new Date().toISOString().slice(0, 10);
   const [currentMonth, setCurrentMonth] = useState(today.slice(0, 7));
@@ -58,6 +60,45 @@ export function LedgerPanel({
   const [linkedType, setLinkedType] = useState<LedgerLinkedType>("none");
   const [linkedId, setLinkedId] = useState("");
   const [saving, setSaving] = useState(false);
+  const [savingsTargetInput, setSavingsTargetInput] = useState("100000");
+  const [savingsState, setSavingsState] = useState<{
+    title: string;
+    target_amount: number;
+    saved_amount: number;
+    remaining_amount: number;
+    progress_pct: number;
+    is_unlocked: boolean;
+  } | null>(null);
+  const [savingGoalLoading, setSavingGoalLoading] = useState(false);
+  const [monthlyBudget, setMonthlyBudget] = useState(500000);
+  const [ledgerFilter, setLedgerFilter] = useState<"all" | "saving" | "fixed">("all");
+  const [showSavingForm, setShowSavingForm] = useState(false);
+  const [savingInputAmount, setSavingInputAmount] = useState("");
+  const [savingInputMemo, setSavingInputMemo] = useState("돼지저금통 저금");
+  const [savingInputDate, setSavingInputDate] = useState(
+    () => new Date().toISOString().slice(0, 10)
+  );
+  const [savingFeedback, setSavingFeedback] = useState<{
+    type: "error" | "success";
+    message: string;
+  } | null>(null);
+
+  const loadSavingsGoal = async () => {
+    try {
+      const res = await fetch("/api/ledgers/savings-goal");
+      if (res.ok) {
+        const data = await res.json();
+        setSavingsState(data);
+        setSavingsTargetInput(String(data.target_amount ?? 100000));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    void loadSavingsGoal();
+  }, [ledgers.length]);
 
   const monthly = useMemo(
     () => ledgers.filter((l) => l.spent_at.startsWith(currentMonth)),
@@ -176,6 +217,297 @@ export function LedgerPanel({
 
   return (
     <div className="space-y-4">
+      {savingsState && (
+        <div className="rounded-xl border border-zinc-800 bg-[#fbfaf7] p-3.5 text-xs space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/household%20account%20book/pig.png"
+                alt="돼지저금통"
+                className="h-9 w-9 object-contain"
+              />
+              <div>
+                <div className="flex items-center gap-1.5 font-bold text-zinc-900">
+                  <span>
+                    {savingsState.title} ({savingsState.progress_pct}%)
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={`text-[10px] ${
+                      savingsState.is_unlocked
+                        ? "border-[#4d6b2a] bg-[#eef5e3] text-[#2d4018]"
+                        : "border-zinc-400 text-zinc-600"
+                    }`}
+                  >
+                    {savingsState.is_unlocked ? "화원에 입주 완료" : "잠김"}
+                  </Badge>
+                </div>
+                <div className="text-[11px] text-zinc-600">
+                  현재 저금액 {savingsState.saved_amount.toLocaleString("ko-KR")}원 / 목표{" "}
+                  {savingsState.target_amount.toLocaleString("ko-KR")}원 · 남은 금액{" "}
+                  {savingsState.remaining_amount.toLocaleString("ko-KR")}원
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <Input
+                type="number"
+                min={1000}
+                step={1000}
+                value={savingsTargetInput}
+                onChange={(e) => setSavingsTargetInput(e.target.value)}
+                className="h-7 w-28 border-zinc-400 bg-white text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setShowSavingForm((v) => !v)}
+                className="h-7 rounded-lg border border-zinc-800 bg-white px-2.5 text-[11px] font-semibold text-zinc-900 hover:bg-zinc-100"
+              >
+                + 저금하기
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={savingGoalLoading}
+                onClick={async () => {
+                  const num = Number(savingsTargetInput);
+                  if (!Number.isFinite(num) || num <= 0) return;
+                  setSavingGoalLoading(true);
+                  try {
+                    const res = await fetch("/api/ledgers/savings-goal", {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        title: savingsState.title,
+                        target_amount: num,
+                      }),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      setSavingsState(data);
+                      onUpdated();
+                    }
+                  } finally {
+                    setSavingGoalLoading(false);
+                  }
+                }}
+                className="h-7 rounded-lg bg-[#4d6b2a] px-2.5 text-[11px] text-white hover:bg-[#3f5821]"
+              >
+                목표 저장
+              </Button>
+            </div>
+          </div>
+
+          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-200">
+            <div
+              className="h-full rounded-full bg-[#5f7d36] transition-all"
+              style={{ width: `${savingsState.progress_pct}%` }}
+            />
+          </div>
+
+          {showSavingForm && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[#8ba866] bg-white p-2.5">
+              <input
+                type="number"
+                min={100}
+                step={1000}
+                placeholder="저금 금액(원)"
+                value={savingInputAmount}
+                onChange={(e) => setSavingInputAmount(e.target.value)}
+                className="w-28 rounded border border-zinc-300 px-2 py-1 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="메모"
+                value={savingInputMemo}
+                onChange={(e) => setSavingInputMemo(e.target.value)}
+                className="min-w-[120px] flex-1 rounded border border-zinc-300 px-2 py-1 text-xs"
+              />
+              <input
+                type="date"
+                value={savingInputDate}
+                onChange={(e) => setSavingInputDate(e.target.value)}
+                className="rounded border border-zinc-300 px-2 py-1 text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                disabled={savingGoalLoading}
+                onClick={async () => {
+                  const amt = Number(savingInputAmount);
+                  if (!Number.isFinite(amt) || amt <= 0) {
+                    setSavingFeedback({
+                      type: "error",
+                      message: "저금 금액을 1원 이상 입력해 주세요.",
+                    });
+                    return;
+                  }
+                  setSavingGoalLoading(true);
+                  setSavingFeedback(null);
+                  try {
+                    const res = await fetch("/api/ledgers", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        flow_type: "income",
+                        category: "saving",
+                        linked_type: "none",
+                        amount: Math.round(amt),
+                        memo: savingInputMemo.trim() || "돼지저금통 저금",
+                        spent_at: savingInputDate,
+                      }),
+                    });
+                    const resData = await res.json().catch(() => null);
+                    if (!res.ok) {
+                      setSavingFeedback({
+                        type: "error",
+                        message: `저금 저장 실패 (${res.status}): ${resData?.error ?? "요청을 처리할 수 없습니다."}`,
+                      });
+                      return;
+                    }
+
+                    setSavingInputAmount("");
+                    setShowSavingForm(false);
+                    await fetch("/api/ledgers/savings-goal", {
+                      method: "PUT",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        title: savingsState.title,
+                        target_amount: savingsState.target_amount,
+                      }),
+                    });
+                    await loadSavingsGoal();
+                    onUpdated();
+                    setSavingFeedback({
+                      type: "success",
+                      message: `${Math.round(amt).toLocaleString("ko-KR")}원 저금이 저장되었습니다.`,
+                    });
+                  } catch {
+                    setSavingFeedback({
+                      type: "error",
+                      message: "네트워크 오류로 저금을 저장하지 못했습니다.",
+                    });
+                  } finally {
+                    setSavingGoalLoading(false);
+                  }
+                }}
+                className="h-7 rounded-lg bg-[#4d6b2a] px-3 text-[11px] text-white hover:bg-[#3f5821]"
+              >
+                {savingGoalLoading ? "저장 중..." : "저금 저장"}
+              </Button>
+            </div>
+          )}
+
+          {savingFeedback && (
+            <p
+              className={`rounded-lg px-3 py-1.5 text-[11px] font-medium ${
+                savingFeedback.type === "error"
+                  ? "bg-red-50 text-red-700 border border-red-200"
+                  : "bg-[#eef5e3] text-[#2d4018] border border-[#8ba866]"
+              }`}
+            >
+              {savingFeedback.message}
+            </p>
+          )}
+
+          {savingsState.is_unlocked && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-[#8ba866] bg-[#eef5e3] px-3 py-1.5 text-[11px] text-[#2d4018]">
+              <span>🎉 저금 목표 달성! 화원에 돼지(pig) 친구가 찾아왔어요.</span>
+              {onGoToGarden && (
+                <button
+                  type="button"
+                  onClick={onGoToGarden}
+                  className="shrink-0 rounded-full bg-[#4d6b2a] px-2.5 py-0.5 text-[10px] font-semibold text-white hover:bg-[#3f5821] cursor-pointer"
+                >
+                  화원으로 이동
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* 월간 예산 대비 지출 바 & 필터 */}
+          {(() => {
+            const thisMonth = new Date().toISOString().slice(0, 7);
+            const monthExpense = ledgers
+              .filter(
+                (l) =>
+                  l.flow_type === "expense" &&
+                  String(l.spent_at).startsWith(thisMonth)
+              )
+              .reduce((s, l) => s + Number(l.amount ?? 0), 0);
+            const budgetPct = Math.min(
+              100,
+              Math.floor((monthExpense / Math.max(1, monthlyBudget)) * 100)
+            );
+            const remainingBudget = Math.max(monthlyBudget - monthExpense, 0);
+            const savingCount = ledgers.filter(
+              (l) =>
+                (l.category as string) === "saving" ||
+                (l.category as string) === "저금"
+            ).length;
+
+            return (
+              <div className="border-t border-zinc-200 pt-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-zinc-800">
+                    이번 달 지출 {monthExpense.toLocaleString("ko-KR")}원 / 잔여 예산{" "}
+                    {remainingBudget.toLocaleString("ko-KR")}원 ({budgetPct}%)
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-zinc-500">월 예산:</span>
+                    <input
+                      type="number"
+                      min={10000}
+                      step={10000}
+                      value={monthlyBudget}
+                      onChange={(e) =>
+                        setMonthlyBudget(Math.max(10000, Number(e.target.value) || 0))
+                      }
+                      className="w-24 rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[11px]"
+                    />
+                  </div>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      budgetPct >= 90 ? "bg-red-500" : "bg-amber-500"
+                    }`}
+                    style={{ width: `${budgetPct}%` }}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        ["all", "전체"],
+                        ["saving", "저금 기여만 보기"],
+                        ["fixed", "고정비/구독"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setLedgerFilter(key)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                          ledgerFilter === key
+                            ? "border-zinc-800 bg-zinc-800 text-white"
+                            : "border-zinc-300 bg-white text-zinc-700"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-zinc-500">
+                    저금 기록 {savingCount}회
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-bold text-zinc-900">개미굴 가계부</h2>

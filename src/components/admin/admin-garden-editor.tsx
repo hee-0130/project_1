@@ -24,6 +24,7 @@ import {
   resolveAssetLayout,
   resolveFlowerStageLayout,
   resolveTreeStageLayout,
+  normalizeAssetKey,
   type CollectedGardenAsset,
   type GardenLayoutPreset,
 } from "@/lib/garden/layout-presets";
@@ -36,7 +37,13 @@ import {
 } from "@/lib/garden/assets";
 import type { GrowthStage } from "@/lib/types/garden";
 
-type FilterCategory = "all" | "flora" | "animals" | "props";
+type FilterCategory = "all" | "flora" | "animals" | "reward_animals" | "props";
+
+function classifyAssetCategory(kind: CollectedGardenAsset["kind"]): Exclude<FilterCategory, "all"> {
+  if (kind === "mailbox" || kind === "sign" || kind === "ant_hill") return "props";
+  if (kind === "reward_animal") return "reward_animals";
+  return "animals";
+}
 type SelectionTarget =
   | { type: "asset"; key: string }
   | { type: "tree"; species: string; stage: GrowthStage }
@@ -79,6 +86,7 @@ export function AdminGardenEditor() {
   const [showFlowerRef, setShowFlowerRef] = useState(false);
   const [hiddenIds, setHiddenIds] = useState<Record<string, boolean>>({});
   const [lockedIds, setLockedIds] = useState<Record<string, boolean>>({});
+  const [brokenImageKeys, setBrokenImageKeys] = useState<Record<string, boolean>>({});
   const [viewMode, setViewMode] = useState<"fit" | "full">("fit");
   const viewScale = viewMode === "fit" ? 0.68 : 1;
 
@@ -131,12 +139,19 @@ export function AdminGardenEditor() {
     }> = [];
 
     for (const a of assets) {
-      const isProp = a.kind === "mailbox" || a.kind === "sign" || a.kind === "ant_hill";
-      const category: Exclude<FilterCategory, "all"> = isProp ? "props" : "animals";
+      const category = classifyAssetCategory(a.kind);
+      const badge =
+        category === "props"
+          ? "소품"
+          : a.kind === "reward_animal"
+          ? "보상동물"
+          : a.kind === "cost_animal"
+          ? "과금동물"
+          : "동물/새";
       items.push({
         id: `asset:${a.key}`,
         label: a.label,
-        badge: isProp ? "소품" : a.kind === "cost_animal" ? "과금동물" : "동물/새",
+        badge,
         category,
         target: { type: "asset", key: a.key },
       });
@@ -600,6 +615,7 @@ export function AdminGardenEditor() {
                   ["all", "전체"],
                   ["flora", "나무·꽃"],
                   ["animals", "동물·과금동물"],
+                  ["reward_animals", "보상 동물"],
                   ["props", "소품(우체통·팻말·개미굴)"],
                 ] as const
               ).map(([key, label]) => (
@@ -705,6 +721,54 @@ export function AdminGardenEditor() {
                         {item.label}
                       </button>
                       <div className="flex items-center gap-1 shrink-0">
+                        {item.target.type === "asset" && (() => {
+                          const targetKey = item.target.key;
+                          const normKey = normalizeAssetKey(targetKey);
+                          const isPlacedInPreset = Boolean(
+                            preset.assets[normKey] ?? preset.assets[targetKey]
+                          );
+                          if (!isPlacedInPreset) {
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const assetObj = assets.find((a) => a.key === targetKey);
+                                  setPreset((prev) => ({
+                                    ...prev,
+                                    assets: {
+                                      ...prev.assets,
+                                      [normKey]: {
+                                        ...DEFAULT_ASSET_LAYOUT,
+                                        offsetX: 0,
+                                        rootSinkPx: 0,
+                                        scale: 1,
+                                        zIndex: 10,
+                                        kind: assetObj?.kind ?? "animal",
+                                      },
+                                    },
+                                  }));
+                                  setHiddenIds((prev) => ({ ...prev, [item.id]: false }));
+                                  setSelection({ type: "asset", key: targetKey });
+                                }}
+                                className="inline-flex items-center gap-0.5 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-blue-700"
+                              >
+                                <Plus className="h-2.5 w-2.5" />
+                                화면에 추가
+                              </button>
+                            );
+                          }
+                          return (
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                isSelected
+                                  ? "bg-blue-500 text-white"
+                                  : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              }`}
+                            >
+                              {isSelected ? "선택됨" : "배치됨"}
+                            </span>
+                          );
+                        })()}
                         <button
                           type="button"
                           title={isHidden ? "미리보기 표시" : "미리보기 숨김"}
@@ -920,22 +984,36 @@ export function AdminGardenEditor() {
                             zIndex: isSelected ? Math.max(layout.zIndex, 30) : layout.zIndex,
                           })}
                         >
-                          <img
-                            src={asset.imagePath}
-                            alt={asset.label}
-                            className={`w-auto object-contain ${
-                              asset.kind === "mailbox"
-                                ? "h-[68px]"
-                                : asset.kind === "sign"
-                                ? "h-[88px]"
-                                : asset.kind === "ant_hill"
-                                ? "h-[54px]"
-                                : asset.kind === "little_bird"
-                                ? "h-11"
-                                : "h-16"
-                            }`}
-                            draggable={false}
-                          />
+                          {brokenImageKeys[asset.key] ? (
+                            <div className="flex h-16 w-16 flex-col items-center justify-center rounded border border-dashed border-red-400 bg-red-50/90 px-1 text-center">
+                              <span className="text-[10px] font-semibold text-red-700">
+                                이미지 오류
+                              </span>
+                              <span className="max-w-full truncate text-[9px] text-red-600">
+                                {asset.key}
+                              </span>
+                            </div>
+                          ) : (
+                            <img
+                              src={asset.imagePath}
+                              alt={asset.label}
+                              onError={() =>
+                                setBrokenImageKeys((prev) => ({ ...prev, [asset.key]: true }))
+                              }
+                              className={`w-auto object-contain ${
+                                asset.kind === "mailbox"
+                                  ? "h-[68px]"
+                                  : asset.kind === "sign"
+                                  ? "h-[88px]"
+                                  : asset.kind === "ant_hill"
+                                  ? "h-[54px]"
+                                  : asset.kind === "little_bird"
+                                  ? "h-11"
+                                  : "h-16"
+                              }`}
+                              draggable={false}
+                            />
+                          )}
                           {asset.isReserved && (
                             <span className="pointer-events-none absolute -bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold text-amber-800 border border-amber-300">
                               에디터 미리보기 전용

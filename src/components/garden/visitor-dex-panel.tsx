@@ -19,38 +19,59 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-type DexFilter = "all" | "unlocked" | "growth" | "weather";
+type DexFilter = "all" | "unlocked" | "growth" | "weather" | "reward";
+
+type DexEntry = Omit<AnimalAssetSpec, "visitor_group"> & {
+  visitor_group: AnimalAssetSpec["visitor_group"] | "reward";
+};
+
+const REWARD_ANIMALS: DexEntry[] = [
+  {
+    species_code: "pig",
+    species_name: "돼지",
+    imagePath: "/household%20account%20book/pig.png",
+    hint: "가계부에서 저축 목표 금액을 설정하고 100% 달성 시 해금",
+    speech: "꿀꿀! 목표 저축액을 달성한 부지런한 정원사에게 찾아왔어요!",
+    visitor_group: "reward",
+  } as DexEntry,
+];
 
 interface VisitorDexPanelProps {
   unlockedVisitors: GardenVisitor[];
   activeSpeciesCodes: Set<string>;
+  pigUnlocked?: boolean;
   onGoToGarden: () => void;
 }
 
 export function VisitorDexPanel({
   unlockedVisitors,
   activeSpeciesCodes,
+  pigUnlocked = false,
   onGoToGarden,
 }: VisitorDexPanelProps) {
   const [filter, setFilter] = useState<DexFilter>("all");
-  const [selected, setSelected] = useState<AnimalAssetSpec | null>(null);
+  const [selected, setSelected] = useState<DexEntry | null>(null);
 
   const unlockedMap = new Map(
     unlockedVisitors.filter((v) => v.is_unlocked).map((v) => [v.species_code, v])
   );
 
-  const totalCount = ANIMAL_CATALOG.length;
-  const unlockedCount = ANIMAL_CATALOG.filter(
-    (a) => unlockedMap.has(a.species_code) || activeSpeciesCodes.has(a.species_code)
-  ).length;
+  const allEntries: DexEntry[] = [...ANIMAL_CATALOG, ...REWARD_ANIMALS];
+  const isEntryUnlocked = (entry: DexEntry) =>
+    entry.visitor_group === "reward"
+      ? entry.species_code === "pig" && pigUnlocked
+      : unlockedMap.has(entry.species_code) || activeSpeciesCodes.has(entry.species_code);
+
+  const totalCount = allEntries.length;
+  const unlockedCount = allEntries.filter(isEntryUnlocked).length;
   const progressPct = Math.round((unlockedCount / totalCount) * 100);
 
-  const filteredList = ANIMAL_CATALOG.filter((a) => {
-    const isUnlocked =
-      unlockedMap.has(a.species_code) || activeSpeciesCodes.has(a.species_code);
+  const filteredList = allEntries.filter((a) => {
+    const isUnlocked = isEntryUnlocked(a);
     if (filter === "unlocked") return isUnlocked;
     if (filter === "growth") return a.visitor_group === "growth";
     if (filter === "weather") return a.visitor_group === "weather";
+    if (filter === "reward") return a.visitor_group === "reward";
     return true;
   });
 
@@ -77,6 +98,7 @@ export function VisitorDexPanel({
             { key: "unlocked", label: `해금됨 (${unlockedCount})` },
             { key: "growth", label: "성장 조건 (10)" },
             { key: "weather", label: "날씨 전용 (7)" },
+            { key: "reward", label: `보상 (${REWARD_ANIMALS.length})` },
           ] as const
         ).map((item) => (
           <button
@@ -97,8 +119,7 @@ export function VisitorDexPanel({
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[360px] overflow-y-auto pr-1">
         {filteredList.map((animal) => {
           const unlockedRow = unlockedMap.get(animal.species_code);
-          const isUnlocked =
-            Boolean(unlockedRow) || activeSpeciesCodes.has(animal.species_code);
+          const isUnlocked = isEntryUnlocked(animal);
 
           return (
             <button
@@ -127,7 +148,11 @@ export function VisitorDexPanel({
                   {isUnlocked ? animal.species_name : "???"}
                 </p>
                 <Badge variant="outline" className="border-zinc-400 text-[9px] px-1">
-                  {animal.visitor_group === "growth" ? "성장" : "날씨"}
+                  {animal.visitor_group === "growth"
+                    ? "성장"
+                    : animal.visitor_group === "weather"
+                      ? "날씨"
+                      : "보상"}
                 </Badge>
               </div>
 
@@ -150,23 +175,23 @@ export function VisitorDexPanel({
           <DialogContent className="sketch-box sm:max-w-sm bg-white text-zinc-900">
             <DialogHeader>
               <DialogTitle>
-                {unlockedMap.has(selected.species_code) ||
-                activeSpeciesCodes.has(selected.species_code)
+                {isEntryUnlocked(selected)
                   ? selected.species_name
                   : "아직 만나지 못한 친구"}
               </DialogTitle>
               <DialogDescription className="text-zinc-600">
                 {selected.visitor_group === "growth"
                   ? "성장 조건별 방문객"
-                  : "날씨 전용 방문객"}
+                  : selected.visitor_group === "weather"
+                    ? "날씨 전용 방문객"
+                    : "목표 달성 보상"}
               </DialogDescription>
             </DialogHeader>
 
             <div className="flex flex-col items-center text-center space-y-3 py-2">
               <div
                 className={
-                  unlockedMap.has(selected.species_code) ||
-                  activeSpeciesCodes.has(selected.species_code)
+                  isEntryUnlocked(selected)
                     ? ""
                     : "opacity-30 grayscale"
                 }

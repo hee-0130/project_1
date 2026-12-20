@@ -31,6 +31,10 @@ import {
 import { FORCE_GROUND_OFFSET_PX } from "@/lib/garden/trim-image";
 import { GardenAssetImage } from "@/components/garden/garden-asset-image";
 import { GoalHobbySettingsDialog } from "@/components/garden/goal-hobby-settings-dialog";
+import { ArchiveAndPlantDialog } from "@/components/garden/archive-and-plant-dialog";
+import { OnboardingTutorialModal } from "@/components/garden/onboarding-tutorial-modal";
+import { HelpCircle } from "lucide-react";
+import { ArchivedTreeNotesDialog } from "@/components/garden/archived-tree-notes-dialog";
 import { WaterActivityDialog } from "@/components/garden/water-activity-dialog";
 import { DiaryPanel } from "@/components/garden/diary-panel";
 import { LedgerPanel } from "@/components/garden/ledger-panel";
@@ -100,15 +104,27 @@ const WEATHER_TEXT: Record<DiaryWeather, string> = {
   foggy: "옅은 안개가 감도는 날",
 };
 
+interface UserAnimalLayoutRow {
+  animal_key: string;
+  offset_x: number;
+  root_sink_px: number;
+  scale: number;
+  z_index: number;
+}
+
 interface SketchbookGardenProps {
   userId: string;
   lifeGoal: LifeGoal | null;
+  archivedGoals?: LifeGoal[];
   subGoals: SubGoal[];
+  allSubGoals?: SubGoal[];
   hobbyFlowers: HobbyFlower[];
   diaries: Diary[];
   unlockedVisitors: GardenVisitor[];
   activityLogs: ActivityLog[];
   ledgers: Ledger[];
+  userLayouts?: UserAnimalLayoutRow[];
+  pigUnlocked?: boolean;
 }
 
 function AnimalSprite({
@@ -117,16 +133,25 @@ function AnimalSprite({
   leftPx,
   scale = 1,
   assetLayout,
+  isDecorateMode = false,
+  isSelected = false,
+  onSelect,
+  onDragDelta,
 }: {
   animal: AnimalAssetSpec;
   debugBounds: boolean;
   leftPx?: number;
   scale?: number;
   assetLayout?: { offsetX: number; rootSinkPx: number; scale: number; zIndex: number };
+  isDecorateMode?: boolean;
+  isSelected?: boolean;
+  onSelect?: () => void;
+  onDragDelta?: (dx: number, dy: number) => void;
 }) {
   const [reacting, setReacting] = useState(false);
 
   function handleTouch() {
+    if (isDecorateMode) return;
     setReacting(true);
     setTimeout(() => setReacting(false), 2200);
   }
@@ -157,14 +182,26 @@ function AnimalSprite({
           zIndex: effZIndex,
         };
 
-  const activePositionStyle = reacting
-    ? { ...positionStyle, zIndex: 999 }
-    : positionStyle;
+  const activePositionStyle: CSSProperties = {
+    ...(reacting ? { ...positionStyle, zIndex: 999 } : positionStyle),
+    touchAction: isDecorateMode ? "none" : undefined,
+  };
 
   return (
     <div
       style={activePositionStyle}
-      className={`absolute ${debugBounds ? "border border-dashed border-red-500" : ""}`}
+      onPointerDown={(e) => {
+        if (!isDecorateMode) return;
+        e.stopPropagation();
+        onSelect?.();
+      }}
+      className={`absolute ${
+        debugBounds ? "border border-dashed border-red-500" : ""
+      } ${
+        isDecorateMode && isSelected
+          ? "outline-2 outline-dashed outline-[#4d6b2a] rounded-xl"
+          : ""
+      }`}
     >
       {reacting && (
         <div className="relative z-[999] mb-1 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-900 shadow-xs">
@@ -192,12 +229,16 @@ function AnimalSprite({
 export function SketchbookGarden({
   userId,
   lifeGoal,
+  archivedGoals = [],
   subGoals,
+  allSubGoals = [],
   hobbyFlowers,
   diaries,
   unlockedVisitors,
   activityLogs,
   ledgers,
+  userLayouts = [],
+  pigUnlocked = false,
 }: SketchbookGardenProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<BookTabId>("garden");
@@ -211,7 +252,52 @@ export function SketchbookGarden({
   const [turnDirection, setTurnDirection] = useState<"forward" | "backward" | null>(
     null
   );
+  const [tutorialOpen, setTutorialOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const done = window.localStorage.getItem(`tutorial_completed_v1_${userId}`);
+      if (done !== "true") {
+        setTutorialOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, [userId]);
+
+  const completeTutorial = () => {
+    try {
+      window.localStorage.setItem(`tutorial_completed_v1_${userId}`, "true");
+    } catch {
+      // ignore
+    }
+    setTutorialOpen(false);
+  };
+
   const [isTurning, setIsTurning] = useState(false);
+  const [userLayoutMap, setUserLayoutMap] = useState<
+    Record<string, UserAnimalLayoutRow>
+  >(() =>
+    Object.fromEntries(userLayouts.map((row) => [row.animal_key, row]))
+  );
+  const [selectedDecorateKey, setSelectedDecorateKey] = useState<string | null>(null);
+  const [decorateCategory, setDecorateCategory] = useState<
+    "all" | "visitor" | "shop" | "reward" | "prop" | "flower"
+  >("all");
+  const [showHiddenWeatherAnimals, setShowHiddenWeatherAnimals] = useState(true);
+  const [savingUserLayouts, setSavingUserLayouts] = useState(false);
+  const [userLayoutSnapshot, setUserLayoutSnapshot] = useState<Record<string, UserAnimalLayoutRow> | null>(null);
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+  const [notesDialogOpen, setNotesDialogOpen] = useState(false);
+  const [selectedArchivedNoteId, setSelectedArchivedNoteId] = useState<string | null>(null);
+  const [editingLog, setEditingLog] = useState<ActivityLog | null>(null);
+  const [editLogMinutes, setEditLogMinutes] = useState(0);
+  const [editLogAmount, setEditLogAmount] = useState(0);
+  const [editLogNote, setEditLogNote] = useState("");
+  const [editLogDate, setEditLogDate] = useState("");
+  const [deletingLog, setDeletingLog] = useState<ActivityLog | null>(null);
+  const [deleteLedgerMode, setDeleteLedgerMode] = useState<"delete" | "unlink">("delete");
+  const [logActionLoading, setLogActionLoading] = useState(false);
   const [previewWeather, setPreviewWeather] = useState<DiaryWeather | null>(null);
   const [debugBounds] = useState(() =>
     typeof window !== "undefined"
@@ -799,6 +885,66 @@ export function SketchbookGarden({
     TREE_CLEARANCE_PX[treeStage]
   );
 
+  const resolveUserLayout = (
+    rawKey: string,
+    fallbackKey: Parameters<typeof resolveAssetLayout>[2]
+  ) => {
+    const base = resolveAssetLayout(layoutPreset, rawKey, fallbackKey);
+    const custom = userLayoutMap[rawKey];
+    if (!custom) return base;
+    return {
+      ...base,
+      offsetX: custom.offset_x,
+      rootSinkPx: custom.root_sink_px,
+      scale: custom.scale,
+      zIndex: custom.z_index,
+    };
+  };
+
+  const getDefaultUserLayout = (key: string): UserAnimalLayoutRow => {
+    const matchedFlower = effectiveFlowers.find((f) => f.id === key);
+    if (matchedFlower) {
+      const fStage = getFlowerStageByProgress(matchedFlower.progress);
+      const fLayout = resolveFlowerStageLayout(
+        layoutPreset,
+        fStage as 1 | 2 | 3,
+        matchedFlower.flower_type
+      );
+      return {
+        animal_key: key,
+        offset_x: 0,
+        root_sink_px: fLayout.rootSinkPx ?? FLOWER_ROOT_SINK_PX[fStage],
+        scale: fLayout.scale,
+        z_index: 8,
+      };
+    }
+    const fallbackKey: Parameters<typeof resolveAssetLayout>[2] =
+      key === "sign" || key === "little_bird" || key === "mailbox"
+        ? key
+        : ownedShopAnimals.some((a) => normalizeAssetKey(a.animal_code) === key)
+        ? "cost_animal"
+        : "animal";
+    const base = resolveAssetLayout(layoutPreset, key, fallbackKey);
+    return {
+      animal_key: key,
+      offset_x: base.offsetX,
+      root_sink_px: base.rootSinkPx,
+      scale: base.scale,
+      z_index: base.zIndex,
+    };
+  };
+
+  const getDecorateDragProps = (
+    assetKey: string,
+    _resolved: { offsetX: number; rootSinkPx: number; scale: number; zIndex: number }
+  ) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      if (!isDecorateMode) return;
+      e.stopPropagation();
+      setSelectedDecorateKey(assetKey);
+    },
+  });
+
   const unlockedSet = new Set(
     unlockedVisitors.filter((v) => v.is_unlocked).map((v) => v.species_code)
   );
@@ -912,8 +1058,17 @@ export function SketchbookGarden({
               </button>
             </div>
 
-            {/* 우측: 프로필 & 로그아웃 */}
+            {/* 우측: 도움말 · 프로필 & 로그아웃 */}
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setTutorialOpen(true)}
+                title="비밀 화원 가이드 다시 보기"
+                aria-label="비밀 화원 가이드 다시 보기"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-zinc-300 bg-[#fbfaf7] text-zinc-700 hover:border-zinc-800 hover:text-zinc-900 transition cursor-pointer"
+              >
+                <HelpCircle className="h-4 w-4" />
+              </button>
               <UserProfilePopover />
               <LogoutButton />
             </div>
@@ -942,7 +1097,7 @@ export function SketchbookGarden({
 
                 {/* 작은 새(little bird): 독립 에셋 배치 */}
                 {(() => {
-                  const birdLayout = resolveAssetLayout(layoutPreset, "little_bird", "little_bird");
+                  const birdLayout = resolveUserLayout("little_bird", "little_bird");
                   return (
                     <TreeTopBirdButton
                       onClick={() => {
@@ -984,26 +1139,76 @@ export function SketchbookGarden({
                 )}
 
                 {/* 날아다니는 곤충 (sky) */}
-                {skyAnimals.map((animal) => (
-                  <AnimalSprite
-                    key={animal.species_code}
-                    animal={animal}
-                    debugBounds={debugBounds}
-                    assetLayout={resolveAssetLayout(layoutPreset, animal.species_code, "animal")}
-                  />
-                ))}
+                {skyAnimals.map((animal) => {
+                  const resolved = resolveUserLayout(animal.species_code, "animal");
+                  return (
+                    <AnimalSprite
+                      key={animal.species_code}
+                      animal={animal}
+                      debugBounds={debugBounds}
+                      assetLayout={resolved}
+                      isDecorateMode={isDecorateMode}
+                      isSelected={selectedDecorateKey === animal.species_code}
+                      onSelect={() => setSelectedDecorateKey(animal.species_code)}
+                      onDragDelta={(dx, dy) => {
+                        setUserLayoutMap((prev) => {
+                          const cur = prev[animal.species_code] ?? {
+                            animal_key: animal.species_code,
+                            offset_x: resolved.offsetX,
+                            root_sink_px: resolved.rootSinkPx,
+                            scale: resolved.scale,
+                            z_index: resolved.zIndex,
+                          };
+                          return {
+                            ...prev,
+                            [animal.species_code]: {
+                              ...cur,
+                              offset_x: Math.round(cur.offset_x + dx),
+                              root_sink_px: Math.round(cur.root_sink_px + dy),
+                            },
+                          };
+                        });
+                      }}
+                    />
+                  );
+                })}
 
                 {/* 지면 고정 동물 (ground): 좌/우 가용 구간 무겹침 슬롯 배분 */}
-                {groundPlacements.map(({ animal, leftPx, scale }) => (
-                  <AnimalSprite
-                    key={animal.species_code}
-                    animal={animal}
-                    debugBounds={debugBounds}
-                    leftPx={leftPx}
-                    scale={scale}
-                    assetLayout={resolveAssetLayout(layoutPreset, animal.species_code, "animal")}
-                  />
-                ))}
+                {groundPlacements.map(({ animal, leftPx, scale }) => {
+                  const resolved = resolveUserLayout(animal.species_code, "animal");
+                  return (
+                    <AnimalSprite
+                      key={animal.species_code}
+                      animal={animal}
+                      debugBounds={debugBounds}
+                      leftPx={leftPx}
+                      scale={scale}
+                      assetLayout={resolved}
+                      isDecorateMode={isDecorateMode}
+                      isSelected={selectedDecorateKey === animal.species_code}
+                      onSelect={() => setSelectedDecorateKey(animal.species_code)}
+                      onDragDelta={(dx, dy) => {
+                        setUserLayoutMap((prev) => {
+                          const cur = prev[animal.species_code] ?? {
+                            animal_key: animal.species_code,
+                            offset_x: resolved.offsetX,
+                            root_sink_px: resolved.rootSinkPx,
+                            scale: resolved.scale,
+                            z_index: resolved.zIndex,
+                          };
+                          return {
+                            ...prev,
+                            [animal.species_code]: {
+                              ...cur,
+                              offset_x: Math.round(cur.offset_x + dx),
+                              root_sink_px: Math.round(cur.root_sink_px + dy),
+                            },
+                          };
+                        });
+                      }}
+                    />
+                  );
+                })}
 
                 {/* 취미 꽃 (public/flower/): is_planted === true인 꽃만 노출, 전역 상하·크기 + 개인 slot_x 합성 */}
                 {effectiveFlowers
@@ -1017,6 +1222,7 @@ export function SketchbookGarden({
                     TREE_STAGE_HEIGHT_PX[treeStage]
                   );
                   const fSink = fLayout.rootSinkPx ?? FLOWER_ROOT_SINK_PX[fStage];
+                  const customFlower = userLayoutMap[flower.id];
                   const isLeft = idx % 2 === 0;
                   const offsetStep = Math.floor(idx / 2) * 58;
                   const defaultLeftPercent = isLeft
@@ -1125,14 +1331,17 @@ export function SketchbookGarden({
                           : undefined
                       }
                       style={{
-                        left: `${leftPercent}%`,
-                        bottom: `calc(150px + ${fSink}px)`,
+                        left: customFlower
+                          ? `calc(${leftPercent}% + ${customFlower.offset_x}px)`
+                          : `${leftPercent}%`,
+                        bottom: `calc(150px + ${customFlower ? customFlower.root_sink_px : fSink}px)`,
                         height: `${fHeight}px`,
-                        transform: `translateX(-50%) scale(${fLayout.scale})`,
+                        transform: `translateX(-50%) scale(${customFlower ? customFlower.scale : fLayout.scale})`,
                         transformOrigin: "bottom center",
+                        zIndex: customFlower ? customFlower.z_index : 8,
                       }}
                       title={`${flower.title} (${getFlowerLabel(flower.flower_type)} · ${flower.progress}%)`}
-                      className={`absolute z-[8] flex items-end justify-center [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)] ${
+                      className={`absolute flex items-end justify-center [mask-image:linear-gradient(to_bottom,black_82%,transparent_100%)] ${
                         isDecorateMode
                           ? "cursor-ew-resize ring-2 ring-dashed ring-zinc-900/70 rounded select-none"
                           : ""
@@ -1195,7 +1404,7 @@ export function SketchbookGarden({
 
                 {/* 우체통 오브젝트 (public/mailbox.png) */}
                 {(() => {
-                  const mbLayout = resolveAssetLayout(layoutPreset, "mailbox", "mailbox");
+                  const mbLayout = resolveUserLayout("mailbox", "mailbox");
                   return (
                     <button
                       type="button"
@@ -1260,6 +1469,62 @@ export function SketchbookGarden({
                   );
                 })()}
 
+                {/* 가계부 목표 보상 동물: 돼지저금통 (pig.png) */}
+                {pigUnlocked && (() => {
+                  const pigLayout = resolveUserLayout("pig", "animal");
+                  const isPigReacting = !isDecorateMode && reactingShopAnimalId === "pig";
+                  const pigPlacement = computeGardenPlacement({
+                    baseLeftPercent: 50,
+                    offsetX: pigLayout.offsetX,
+                    rootSinkPx: pigLayout.rootSinkPx,
+                    scale: pigLayout.scale,
+                    zIndex: isPigReacting
+                      ? 999
+                      : isDecorateMode && selectedDecorateKey === "pig"
+                      ? 900
+                      : pigLayout.zIndex,
+                  });
+                  return (
+                    <div
+                      style={pigPlacement}
+                      className={`absolute ${
+                        isDecorateMode && selectedDecorateKey === "pig"
+                          ? "outline-2 outline-dashed outline-[#4d6b2a] rounded-xl"
+                          : ""
+                      }`}
+                      title={isDecorateMode ? "돼지저금통 선택" : "돼지저금통 (클릭해서 인사하기)"}
+                      {...getDecorateDragProps("pig", pigLayout)}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isDecorateMode) return;
+                          setReactingShopAnimalId("pig");
+                          window.setTimeout(() => {
+                            setReactingShopAnimalId((prev) => (prev === "pig" ? null : prev));
+                          }, 2500);
+                        }}
+                        className={`relative flex flex-col items-center focus:outline-none ${
+                          isDecorateMode ? "pointer-events-none" : "cursor-pointer"
+                        }`}
+                      >
+                        {isPigReacting && (
+                          <div className="pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-900 shadow-[1px_1px_0px_#18181b]">
+                            꿀꿀! 저축 목표 달성을 축하해!
+                          </div>
+                        )}
+                        <GardenAssetImage
+                          src="/household%20account%20book/pig.png"
+                          alt="돼지저금통"
+                          className={`w-12 h-12 sm:w-14 sm:h-14 object-bottom select-none transition-transform ${
+                            isPigReacting ? "-translate-y-1.5 scale-110" : "hover:scale-105"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  );
+                })()}
+
                 {/* 상점 입양 동물 (지면선 위 배치) */}
                 {ownedShopAnimals
                   .filter((a) => a.is_equipped !== false)
@@ -1270,8 +1535,9 @@ export function SketchbookGarden({
                         normalizeAssetKey(owned.animal_code)
                     );
                     if (!spec) return null;
-                    const shopLayout = resolveAssetLayout(layoutPreset, spec.code, "cost_animal");
-                    const isShopReacting = reactingShopAnimalId === owned.id;
+                    const normShopKey = normalizeAssetKey(spec.code);
+                    const shopLayout = resolveUserLayout(normShopKey, "cost_animal");
+                    const isShopReacting = !isDecorateMode && reactingShopAnimalId === owned.id;
                     const shopSpeechMap: Record<string, string> = {
                       cat: "야옹~ 오늘도 같이 쉬어가자!",
                       dog: "멍멍! 오늘 목표도 응원해!",
@@ -1279,22 +1545,31 @@ export function SketchbookGarden({
                       unicorn: "반짝이는 꿈이 곧 이루어질 거야!",
                     };
                     const shopSpeech =
-                      shopSpeechMap[normalizeAssetKey(spec.code)] ??
+                      shopSpeechMap[normShopKey] ??
                       `${spec.name}이(가) 반갑게 인사해요!`;
                     const shopPlacement = computeGardenPlacement({
                       baseLeftPercent: 50,
                       offsetX: shopLayout.offsetX,
                       rootSinkPx: shopLayout.rootSinkPx,
                       scale: shopLayout.scale,
-                      zIndex: isShopReacting ? 999 : shopLayout.zIndex,
+                      zIndex: isShopReacting
+                        ? 999
+                        : isDecorateMode && selectedDecorateKey === normShopKey
+                        ? 900
+                        : shopLayout.zIndex,
                     });
 
                     return (
                       <div
                         key={owned.id}
                         style={shopPlacement}
-                        className={`absolute ${isDecorateMode ? "pointer-events-none" : ""}`}
-                        title={`${spec.name} (클릭해서 인사하기)`}
+                        className={`absolute ${
+                          isDecorateMode && selectedDecorateKey === normShopKey
+                            ? "outline-2 outline-dashed outline-[#4d6b2a] rounded-xl"
+                            : ""
+                        }`}
+                        title={isDecorateMode ? `${spec.name} 선택` : `${spec.name} (클릭해서 인사하기)`}
+                        {...getDecorateDragProps(normShopKey, shopLayout)}
                       >
                         {isShopReacting && (
                           <div className="relative z-[999] mb-1 whitespace-nowrap rounded-xl border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-900 shadow-xs">
@@ -1328,7 +1603,7 @@ export function SketchbookGarden({
 
                 {/* 인생 목표 팻말 오브젝트 (/sign.png) */}
                 {(() => {
-                  const signLayout = resolveAssetLayout(layoutPreset, "sign", "sign");
+                  const signLayout = resolveUserLayout("sign", "sign");
                   return (
                     <button
                       type="button"
@@ -1413,67 +1688,259 @@ export function SketchbookGarden({
                   )}
                 </div>
 
-                {/* 하단 안전 구역: 꾸미기 모드 활성화 시 배치 저장/취소/기본 배치 되돌리기 */}
-                {isDecorateMode && (
-                  <div className="absolute bottom-3 right-3 z-20 flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={resetDecorateToDefault}
-                      className="rounded-full border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100"
-                    >
-                      기본 배치로 되돌리기
-                    </button>
-                    <button
-                      type="button"
-                      onClick={cancelDecorateMode}
-                      className="rounded-full border border-zinc-900 bg-white px-2.5 py-1 text-[11px] font-medium text-zinc-800 hover:bg-zinc-100"
-                    >
-                      취소
-                    </button>
-                    <button
-                      type="button"
-                      disabled={savingDecorate}
-                      onClick={saveDecorateMode}
-                      className="rounded-full border border-zinc-900 bg-zinc-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
-                    >
-                      {savingDecorate ? "저장 중..." : "배치 저장"}
-                    </button>
-                  </div>
-                )}
               </div>
             )}
 
             {activeTab === "records" && (() => {
-              const totalMinutes = activityLogs.reduce((s, l) => s + l.minutes, 0);
-              const totalAmount = activityLogs.reduce(
+              const selectedNote = selectedArchivedNoteId
+                ? archivedGoals.find((g) => g.id === selectedArchivedNoteId) ?? null
+                : null;
+
+              if (selectedNote) {
+                const noteSubs = allSubGoals.filter(
+                  (sg) => sg.life_goal_id === selectedNote.id
+                );
+                const noteLogs = activityLogs.filter(
+                  (l) => l.life_goal_id === selectedNote.id
+                );
+                const noteMinutes = noteLogs.reduce((s, l) => s + l.minutes, 0);
+                const noteAmount = noteLogs.reduce(
+                  (s, l) => s + (l.detected_amount ?? 0),
+                  0
+                );
+                const completedSubCount = noteSubs.filter(
+                  (sg) => sg.is_completed || sg.progress >= 100
+                ).length;
+
+                return (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedArchivedNoteId(null)}
+                        className="rounded-full border border-zinc-800 bg-white px-3 py-1 text-xs font-semibold text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                      >
+                        ← 성장 기록으로 돌아가기
+                      </button>
+                      <Badge variant="outline" className="border-zinc-800 text-xs">
+                        완료된 나무 노트 · {TREE_SPECIES_LABEL[selectedNote.tree_species as TreeSpeciesKey] ?? selectedNote.tree_species}
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-[#fbfaf7] p-4">
+                      <img
+                        src={getTreeImagePath(selectedNote.tree_species, 5)}
+                        alt={selectedNote.title}
+                        className="h-20 w-20 shrink-0 object-contain"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <h2 className="text-base font-bold text-zinc-900">
+                          {selectedNote.archive_note_title || selectedNote.title}
+                        </h2>
+                        {selectedNote.description && (
+                          <p className="text-xs text-zinc-600">{selectedNote.description}</p>
+                        )}
+                        <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-zinc-600">
+                          <span>
+                            {new Date(selectedNote.created_at).toLocaleDateString("ko-KR")} ~{" "}
+                            {selectedNote.completed_at
+                              ? new Date(selectedNote.completed_at).toLocaleDateString("ko-KR")
+                              : "-"}
+                          </span>
+                          <span>·</span>
+                          <span>
+                            총 {Math.floor(noteMinutes / 60)}시간 {noteMinutes % 60}분
+                          </span>
+                          <span>·</span>
+                          <span>{noteAmount.toLocaleString("ko-KR")}원</span>
+                          <span>·</span>
+                          <span>
+                            세부 목표 {completedSubCount}/{noteSubs.length} 완료
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {noteSubs.length > 0 && (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {noteSubs.map((sg) => (
+                          <div
+                            key={sg.id}
+                            className="rounded-lg border border-zinc-300 bg-[#fbfaf7] px-2.5 py-2 text-xs"
+                          >
+                            <div className="truncate font-semibold text-zinc-900">
+                              {sg.title}
+                            </div>
+                            <div className="text-[11px] text-zinc-500">
+                              {Math.round((sg.logged_minutes / 60) * 10) / 10}h /{" "}
+                              {sg.target_hours}h ({sg.progress}%)
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="space-y-2 max-h-[260px] overflow-y-auto pr-1">
+                      {noteLogs.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-zinc-300 bg-[#fbfaf7] py-8 text-center text-xs text-zinc-500">
+                          이 나무에 기록된 활동 로그가 없습니다.
+                        </div>
+                      ) : (
+                        noteLogs.map((log) => {
+                          const targetTitle =
+                            noteSubs.find((g) => g.id === log.target_id)?.title ??
+                            "세부 목표";
+                          const amt = log.detected_amount ?? 0;
+                          const valueLabel =
+                            log.minutes > 0 && amt > 0
+                              ? `+${log.minutes}분 · ${amt.toLocaleString("ko-KR")}원`
+                              : amt > 0
+                              ? `${amt.toLocaleString("ko-KR")}원`
+                              : `+${log.minutes}분`;
+                          return (
+                            <div
+                              key={log.id}
+                              className="rounded-xl border border-zinc-300 bg-[#fbfaf7] px-3.5 py-2.5 flex items-start justify-between gap-3 text-xs"
+                            >
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-zinc-500">
+                                    {new Date(log.logged_at).toLocaleDateString("ko-KR")}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className="border-zinc-400 text-[10px]"
+                                  >
+                                    세부 목표
+                                  </Badge>
+                                  <span className="font-bold text-zinc-900">
+                                    {targetTitle}
+                                  </span>
+                                  {amt > 0 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => switchTab("ledger")}
+                                      className="rounded-full border border-zinc-800 bg-white px-2 py-0.5 text-[10px] text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+                                    >
+                                      가계부 연동
+                                    </button>
+                                  )}
+                                </div>
+                                {log.note && (
+                                  <p className="text-zinc-700">{log.note}</p>
+                                )}
+                              </div>
+                              <span className="shrink-0 font-bold text-zinc-900">
+                                {valueLabel}
+                              </span>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                );
+              }
+
+              const activeLogs = activityLogs.filter((log) => {
+                if (log.target_type === "hobby") return true;
+                if (lifeGoal && log.life_goal_id) {
+                  return log.life_goal_id === lifeGoal.id;
+                }
+                return subGoals.some((sg) => sg.id === log.target_id);
+              });
+              const totalMinutes = activeLogs.reduce((s, l) => s + l.minutes, 0);
+              const totalAmount = activeLogs.reduce(
                 (s, l) => s + (l.detected_amount ?? 0),
                 0
               );
               return (
               <div className="space-y-4">
+                {archivedGoals.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold text-zinc-700">
+                        완료된 나무 노트 ({archivedGoals.length})
+                      </h3>
+                      <span className="text-[11px] text-zinc-500">
+                        노트를 클릭해 과거 기록을 열람하세요
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {archivedGoals.map((goal) => {
+                        const gSubs = allSubGoals.filter(
+                          (sg) => sg.life_goal_id === goal.id
+                        );
+                        const gDoneSubs = gSubs.filter(
+                          (sg) => sg.is_completed || sg.progress >= 100
+                        ).length;
+                        const gLogs = activityLogs.filter(
+                          (l) => l.life_goal_id === goal.id
+                        );
+                        const gAmt = gLogs.reduce(
+                          (s, l) => s + (l.detected_amount ?? 0),
+                          0
+                        );
+                        return (
+                          <button
+                            key={goal.id}
+                            type="button"
+                            onClick={() => setSelectedArchivedNoteId(goal.id)}
+                            className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-[#fbfaf7] p-3 text-left hover:bg-[#f2efe4] transition cursor-pointer"
+                          >
+                            <img
+                              src={getTreeImagePath(goal.tree_species, 5)}
+                              alt={goal.title}
+                              className="h-12 w-12 shrink-0 object-contain"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-xs font-bold text-zinc-900">
+                                {goal.archive_note_title || goal.title}
+                              </div>
+                              <div className="text-[11px] text-zinc-500">
+                                {TREE_SPECIES_LABEL[goal.tree_species as TreeSpeciesKey] ??
+                                  goal.tree_species}{" "}
+                                · {new Date(goal.created_at).toLocaleDateString("ko-KR")} ~{" "}
+                                {goal.completed_at
+                                  ? new Date(goal.completed_at).toLocaleDateString("ko-KR")
+                                  : "-"}
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-zinc-700">
+                                {Math.round((goal.logged_minutes / 60) * 10) / 10}h ·{" "}
+                                {gAmt.toLocaleString("ko-KR")}원 · 세부 목표 {gDoneSubs}/
+                                {gSubs.length}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-bold text-zinc-900">
                       나의 성장 기록
                     </h2>
                     <p className="text-xs text-zinc-500">
-                      언제, 어떤 목표와 취미에 얼마나 노력했는지 한눈에 모아봅니다.
+                      현재 진행 중인 나무와 취미 꽃의 노력만 모아봅니다.
                     </p>
                   </div>
                   <Badge variant="outline" className="border-zinc-800 text-xs">
-                    총 {activityLogs.length}회 · {Math.floor(totalMinutes / 60)}시간{" "}
+                    총 {activeLogs.length}회 · {Math.floor(totalMinutes / 60)}시간{" "}
                     {totalMinutes % 60}분 · {totalAmount.toLocaleString("ko-KR")}원
                   </Badge>
                 </div>
 
-                {activityLogs.length === 0 ? (
+                {activeLogs.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-zinc-300 bg-[#fbfaf7] py-12 text-center text-xs text-zinc-500">
                     아직 기록된 노력이 없습니다. 하단의 &lsquo;목표 기록하고
                     물주기&rsquo;로 첫 기록을 남겨보세요.
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                    {activityLogs.map((log) => {
+                  <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                    {activeLogs.map((log) => {
                       const targetTitle =
                         log.target_type === "sub_goal"
                           ? subGoals.find((g) => g.id === log.target_id)?.title ??
@@ -1525,9 +1992,36 @@ export function SketchbookGarden({
                               <p className="text-zinc-700">{log.note}</p>
                             )}
                           </div>
-                          <span className="font-bold text-zinc-900 shrink-0">
-                            {valueLabel}
-                          </span>
+                          <div className="flex shrink-0 flex-col items-end gap-1">
+                            <span className="font-bold text-zinc-900">
+                              {valueLabel}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingLog(log);
+                                  setEditLogMinutes(log.minutes);
+                                  setEditLogAmount(log.detected_amount ?? 0);
+                                  setEditLogNote(log.note ?? "");
+                                  setEditLogDate(log.logged_at.slice(0, 10));
+                                }}
+                                className="rounded border border-zinc-400 bg-white px-1.5 py-0.5 text-[10px] text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                              >
+                                수정
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDeletingLog(log);
+                                  setDeleteLedgerMode("delete");
+                                }}
+                                className="rounded border border-red-300 bg-white px-1.5 py-0.5 text-[10px] text-red-700 hover:bg-red-50 cursor-pointer"
+                              >
+                                삭제
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
@@ -1543,6 +2037,7 @@ export function SketchbookGarden({
                 activeSpeciesCodes={
                   new Set(eligibleAnimals.map((a) => a.species_code))
                 }
+                pigUnlocked={pigUnlocked}
                 onGoToGarden={() => switchTab("garden")}
               />
             )}
@@ -1565,6 +2060,7 @@ export function SketchbookGarden({
                 subGoals={subGoals}
                 hobbyFlowers={hobbyFlowers}
                 onUpdated={() => router.refresh()}
+                onGoToGarden={() => switchTab("garden")}
               />
             )}
           </main>
@@ -1618,6 +2114,22 @@ export function SketchbookGarden({
               </button>
               <button
                 type="button"
+                onClick={() => setNotesDialogOpen(true)}
+                className="boil-button inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 cursor-pointer"
+              >
+                <span>나무 보관함 ({archivedGoals.length})</span>
+              </button>
+              {lifeGoal && (lifeGoal.progress >= 100 || lifeGoal.growth_stage === 5) && (
+                <button
+                  type="button"
+                  onClick={() => setArchiveDialogOpen(true)}
+                  className="boil-button inline-flex items-center gap-1.5 rounded-full bg-[#e9f1dc] px-4 py-1.5 text-xs font-semibold text-[#355216] hover:bg-[#dce8c8] cursor-pointer"
+                >
+                  <span>만개 보관 & 새 나무 심기</span>
+                </button>
+              )}
+              <button
+                type="button"
                 onClick={() => setWaterOpen(true)}
                 className="boil-button inline-flex items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-zinc-800 cursor-pointer"
               >
@@ -1666,7 +2178,507 @@ export function SketchbookGarden({
           hobbyFlowers={hobbyFlowers}
           onSaved={() => router.refresh()}
           onFlowerPlanted={(info) => setPlantedCongrats(info)}
+          onOpenArchiveAndPlant={() => setArchiveDialogOpen(true)}
         />
+      )}
+
+      {lifeGoal && (
+        <ArchiveAndPlantDialog
+          open={archiveDialogOpen}
+          onClose={() => setArchiveDialogOpen(false)}
+          lifeGoal={lifeGoal}
+          onSuccess={(kw) => setSignKeyword(kw)}
+        />
+      )}
+
+      <ArchivedTreeNotesDialog
+        open={notesDialogOpen}
+        onClose={() => setNotesDialogOpen(false)}
+        archivedGoals={archivedGoals}
+        allSubGoals={allSubGoals}
+        activityLogs={activityLogs}
+      />
+
+      <OnboardingTutorialModal
+        open={tutorialOpen}
+        onComplete={completeTutorial}
+        onSkip={completeTutorial}
+      />
+
+      {isDecorateMode && (
+        <div className="fixed bottom-4 left-1/2 z-40 w-[94vw] max-w-2xl -translate-x-1/2 rounded-2xl border-2 border-[#434a39] bg-[#fdfaf0]/95 p-3.5 text-xs text-[#2d3324] shadow-xl backdrop-blur">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#dfd8c0]">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-[#355216]">꾸미기 모드</span>
+              <label className="inline-flex items-center gap-1.5 text-[11px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={showHiddenWeatherAnimals}
+                  onChange={(e) => setShowHiddenWeatherAnimals(e.target.checked)}
+                />
+                <span>날씨 동물 함께 보기</span>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                disabled={savingUserLayouts}
+                onClick={async () => {
+                  setSavingUserLayouts(true);
+                  try {
+                    const items = Object.values(userLayoutMap);
+                    if (items.length > 0) {
+                      await fetch("/api/garden/animal-layouts", {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ items }),
+                      });
+                    }
+                    setUserLayoutSnapshot(null);
+                    setSelectedDecorateKey(null);
+                    setIsDecorateMode(false);
+                    router.refresh();
+                  } finally {
+                    setSavingUserLayouts(false);
+                  }
+                }}
+                className="rounded-lg bg-[#4d6b2a] px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-[#3f5821] disabled:opacity-60 cursor-pointer"
+              >
+                {savingUserLayouts ? "저장 중..." : "배치 저장"}
+              </button>
+              <button
+                type="button"
+                disabled={savingUserLayouts}
+                onClick={() => {
+                  if (userLayoutSnapshot) {
+                    setUserLayoutMap(userLayoutSnapshot);
+                  }
+                  setUserLayoutSnapshot(null);
+                  setSelectedDecorateKey(null);
+                  setIsDecorateMode(false);
+                }}
+                className="rounded-lg border border-zinc-400 bg-white px-3 py-1.5 text-[11px] font-semibold cursor-pointer"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={savingUserLayouts}
+                onClick={async () => {
+                  if (!confirm("모든 개인 배치를 관리자 기본 배치로 되돌릴까요?")) return;
+                  setSavingUserLayouts(true);
+                  try {
+                    const res = await fetch("/api/garden/animal-layouts", {
+                      method: "DELETE",
+                    });
+                    if (res.ok) {
+                      setUserLayoutMap({});
+                      setSelectedDecorateKey(null);
+                      router.refresh();
+                    }
+                  } finally {
+                    setSavingUserLayouts(false);
+                  }
+                }}
+                className="rounded-lg border border-red-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
+              >
+                기본 배치로 되돌리기
+              </button>
+            </div>
+          </div>
+
+          {selectedDecorateKey ? (() => {
+            const cur = userLayoutMap[selectedDecorateKey] ?? getDefaultUserLayout(selectedDecorateKey);
+            const updateCur = (patch: Partial<UserAnimalLayoutRow>) => {
+              setUserLayoutMap((prev) => ({
+                ...prev,
+                [selectedDecorateKey]: { ...cur, ...patch },
+              }));
+            };
+            return (
+              <div className="mt-2.5 space-y-2 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-zinc-900">
+                      선택: {selectedDecorateKey}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDecorateKey(null)}
+                      className="rounded border border-zinc-400 bg-white px-2 py-0.5 text-[10px] hover:bg-zinc-100 cursor-pointer"
+                    >
+                      목록으로
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updateCur({ z_index: cur.z_index + 1 })}
+                      className="rounded border border-zinc-400 bg-white px-2 py-0.5 hover:bg-zinc-100 cursor-pointer"
+                    >
+                      앞으로(z+1)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateCur({ z_index: cur.z_index - 1 })}
+                      className="rounded border border-zinc-400 bg-white px-2 py-0.5 hover:bg-zinc-100 cursor-pointer"
+                    >
+                      뒤로(z-1)
+                    </button>
+                    <input
+                      type="number"
+                      value={cur.z_index}
+                      onChange={(e) =>
+                        updateCur({ z_index: Math.round(Number(e.target.value) || 0) })
+                      }
+                      className="w-12 rounded border border-zinc-400 bg-white px-1.5 py-0.5"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1">
+                  <label className="flex items-center gap-1.5">
+                    <span className="w-10 shrink-0 font-semibold">좌우 X</span>
+                    <input
+                      type="range"
+                      min={-520}
+                      max={520}
+                      step={2}
+                      value={Math.min(520, Math.max(-520, cur.offset_x))}
+                      onChange={(e) => updateCur({ offset_x: Number(e.target.value) })}
+                      className="flex-1"
+                    />
+                    <input
+                      type="number"
+                      min={-600}
+                      max={600}
+                      value={cur.offset_x}
+                      onChange={(e) => updateCur({ offset_x: Number(e.target.value) || 0 })}
+                      className="w-14 rounded border border-zinc-400 bg-white px-1 py-0.5"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <span className="w-10 shrink-0 font-semibold">상하 Y</span>
+                    <input
+                      type="range"
+                      min={-150}
+                      max={380}
+                      step={2}
+                      value={Math.min(380, Math.max(-150, cur.root_sink_px))}
+                      onChange={(e) => updateCur({ root_sink_px: Number(e.target.value) })}
+                      className="flex-1"
+                    />
+                    <input
+                      type="number"
+                      min={-150}
+                      max={390}
+                      value={cur.root_sink_px}
+                      onChange={(e) => updateCur({ root_sink_px: Number(e.target.value) || 0 })}
+                      className="w-14 rounded border border-zinc-400 bg-white px-1 py-0.5"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <span className="w-10 shrink-0 font-semibold">크기</span>
+                    <input
+                      type="range"
+                      min={0.3}
+                      max={3.0}
+                      step={0.05}
+                      value={Math.min(3.0, Math.max(0.3, cur.scale))}
+                      onChange={(e) => updateCur({ scale: Number(e.target.value) })}
+                      className="flex-1"
+                    />
+                    <input
+                      type="number"
+                      min={0.3}
+                      max={3.0}
+                      step={0.05}
+                      value={cur.scale}
+                      onChange={(e) => updateCur({ scale: Number(e.target.value) || 1 })}
+                      className="w-14 rounded border border-zinc-400 bg-white px-1 py-0.5"
+                    />
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await fetch(
+                          `/api/garden/animal-layouts?animal_key=${encodeURIComponent(selectedDecorateKey)}`,
+                          { method: "DELETE" }
+                        );
+                        setUserLayoutMap((prev) => {
+                          const next = { ...prev };
+                          delete next[selectedDecorateKey];
+                          return next;
+                        });
+                        setSelectedDecorateKey(null);
+                      }}
+                      className="rounded border border-zinc-400 bg-white px-2 py-0.5 hover:bg-zinc-100 cursor-pointer"
+                    >
+                      이 항목 기본 위치로 되돌리기
+                    </button>
+                </div>
+              </div>
+            );
+          })() : (
+            <div className="mt-2 space-y-2">
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    ["all", "전체"],
+                    ["visitor", "방문 동물"],
+                    ["shop", "상점 동물"],
+                    ["reward", "보상 동물"],
+                    ["prop", "소품"],
+                    ["flower", "취미 꽃"],
+                  ] as const
+                ).map(([cat, label]) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setDecorateCategory(cat)}
+                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
+                      decorateCategory === cat
+                        ? "border-zinc-800 bg-zinc-800 text-white"
+                        : "border-zinc-300 bg-white text-zinc-700"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
+                {(decorateCategory === "all" || decorateCategory === "prop") &&
+                  [
+                    ["sign", "팻말"],
+                    ["little_bird", "작은 새"],
+                    ["mailbox", "우체통"],
+                    ["ant_burrow", "개미굴"],
+                  ].map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => setSelectedDecorateKey(k)}
+                      className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium hover:border-zinc-800 cursor-pointer"
+                    >
+                      [소품] {label}
+                    </button>
+                  ))}
+                {(decorateCategory === "all" || decorateCategory === "reward") &&
+                  pigUnlocked && (
+                    <button
+                      key="pig"
+                      type="button"
+                      onClick={() => setSelectedDecorateKey("pig")}
+                      className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium hover:border-zinc-800 cursor-pointer"
+                    >
+                      [보상] 돼지
+                    </button>
+                  )}
+                {(decorateCategory === "all" || decorateCategory === "shop") &&
+                  ownedShopAnimals
+                    .filter((a) => a.is_equipped !== false)
+                    .map((owned) => {
+                      const normKey = normalizeAssetKey(owned.animal_code);
+                      const spec = SHOP_ANIMALS.find(
+                        (s) => normalizeAssetKey(s.code) === normKey
+                      );
+                      return (
+                        <button
+                          key={`shop-${owned.id}`}
+                          type="button"
+                          onClick={() => setSelectedDecorateKey(normKey)}
+                          className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium hover:border-zinc-800 cursor-pointer"
+                        >
+                          [상점] {spec?.name ?? owned.animal_code}
+                        </button>
+                      );
+                    })}
+                {(decorateCategory === "all" || decorateCategory === "visitor") &&
+                  eligibleAnimals.map((a) => (
+                    <button
+                      key={a.species_code}
+                      type="button"
+                      onClick={() => setSelectedDecorateKey(a.species_code)}
+                      className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium hover:border-zinc-800 cursor-pointer"
+                    >
+                      {a.species_name}
+                    </button>
+                  ))}
+                {(decorateCategory === "all" || decorateCategory === "flower") &&
+                  effectiveFlowers
+                    .filter((f) => f.is_planted === true)
+                    .map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setSelectedDecorateKey(f.id)}
+                        className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-[10px] font-medium hover:border-zinc-800 cursor-pointer"
+                      >
+                        {f.title}
+                      </button>
+                    ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {editingLog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-md rounded-2xl border-2 border-[#434a39] bg-[#fdfaf0] p-5 text-[#2d3324] shadow-xl space-y-3">
+            <h3 className="text-base font-bold">활동 기록 수정</h3>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold">투자 시간 (분)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  value={editLogMinutes}
+                  onChange={(e) => setEditLogMinutes(Number(e.target.value))}
+                  className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block font-semibold">투자 금액 (원)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editLogAmount}
+                  onChange={(e) => setEditLogAmount(Number(e.target.value))}
+                  className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5"
+                />
+              </div>
+            </div>
+            <div className="text-xs">
+              <label className="mb-1 block font-semibold">날짜</label>
+              <input
+                type="date"
+                value={editLogDate}
+                onChange={(e) => setEditLogDate(e.target.value)}
+                className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5"
+              />
+            </div>
+            <div className="text-xs">
+              <label className="mb-1 block font-semibold">메모</label>
+              <textarea
+                rows={2}
+                value={editLogNote}
+                onChange={(e) => setEditLogNote(e.target.value)}
+                className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setEditingLog(null)}
+                disabled={logActionLoading}
+                className="rounded-lg border border-zinc-400 px-3 py-1.5 text-xs font-semibold"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={logActionLoading}
+                onClick={async () => {
+                  setLogActionLoading(true);
+                  try {
+                    const res = await fetch(`/api/activities/${editingLog.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        minutes: editLogMinutes,
+                        detected_amount: editLogAmount,
+                        note: editLogNote,
+                        logged_at: editLogDate
+                          ? new Date(`${editLogDate}T12:00:00`).toISOString()
+                          : undefined,
+                      }),
+                    });
+                    if (res.ok) {
+                      setEditingLog(null);
+                      router.refresh();
+                    }
+                  } finally {
+                    setLogActionLoading(false);
+                  }
+                }}
+                className="rounded-lg bg-[#4d6b2a] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                {logActionLoading ? "저장 중..." : "저장"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deletingLog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-sm rounded-2xl border-2 border-[#434a39] bg-[#fdfaf0] p-5 text-[#2d3324] shadow-xl space-y-3">
+            <h3 className="text-base font-bold">활동 기록 삭제</h3>
+            <p className="text-xs text-zinc-600">
+              이 활동 기록을 삭제하면 나무/꽃 성장률과 총 노력 시간이 자동으로 재계산됩니다.
+            </p>
+            {(deletingLog.detected_amount ?? 0) > 0 && (
+              <div className="space-y-1.5 rounded-lg border border-zinc-300 bg-white p-3 text-xs">
+                <p className="font-semibold text-zinc-800">
+                  연결된 가계부 내역({deletingLog.detected_amount?.toLocaleString("ko-KR")}원) 처리
+                </p>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="ledgerMode"
+                    checked={deleteLedgerMode === "delete"}
+                    onChange={() => setDeleteLedgerMode("delete")}
+                  />
+                  <span>연결된 가계부 내역도 함께 삭제</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="ledgerMode"
+                    checked={deleteLedgerMode === "unlink"}
+                    onChange={() => setDeleteLedgerMode("unlink")}
+                  />
+                  <span>가계부 내역은 남기기 (수동 내역으로 보존)</span>
+                </label>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeletingLog(null)}
+                disabled={logActionLoading}
+                className="rounded-lg border border-zinc-400 px-3 py-1.5 text-xs font-semibold"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={logActionLoading}
+                onClick={async () => {
+                  setLogActionLoading(true);
+                  try {
+                    const res = await fetch(
+                      `/api/activities/${deletingLog.id}?ledgerMode=${deleteLedgerMode}`,
+                      { method: "DELETE" }
+                    );
+                    if (res.ok) {
+                      setDeletingLog(null);
+                      router.refresh();
+                    }
+                  } finally {
+                    setLogActionLoading(false);
+                  }
+                }}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                {logActionLoading ? "삭제 중..." : "삭제"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {waterOpen && (
@@ -1769,6 +2781,9 @@ export function SketchbookGarden({
         <GrowthLogDialog
           open={growthLogOpen}
           onOpenChange={setGrowthLogOpen}
+          lifeGoal={lifeGoal}
+          archivedGoals={archivedGoals}
+          allSubGoals={allSubGoals}
           lifeGoalTitle={lifeGoalTitle ?? "인생 목표 나무"}
           lifeGoalTargetHours={lifeGoal?.target_hours ?? 100}
           hobbyFlowers={hobbyFlowers}

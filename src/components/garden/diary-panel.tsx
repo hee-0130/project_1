@@ -27,6 +27,12 @@ export function DiaryPanel({ userId, diaries, onSaved }: DiaryPanelProps) {
   const [content, setContent] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingDiary, setEditingDiary] = useState<Diary | null>(null);
+  const [editContent, setEditContent] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editWeather, setEditWeather] = useState<DiaryWeather>("sunny");
+  const [reanalyzeWeather, setReanalyzeWeather] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
   const [lastResult, setLastResult] = useState<{
     weather: DiaryWeather;
     comment: string;
@@ -223,15 +229,32 @@ export function DiaryPanel({ userId, diaries, onSaved }: DiaryPanelProps) {
                         {WEATHER_LABEL[d.weather]}
                       </Badge>
                     </div>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-6 w-6 text-zinc-500 hover:text-red-600"
-                      onClick={() => handleDelete(d.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px] text-zinc-600 hover:text-zinc-900"
+                        onClick={() => {
+                          setEditingDiary(d);
+                          setEditContent(d.content);
+                          setEditDate(d.diary_date);
+                          setEditWeather(d.weather);
+                          setReanalyzeWeather(false);
+                        }}
+                      >
+                        수정
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-6 w-6 text-zinc-500 hover:text-red-600"
+                        onClick={() => handleDelete(d.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                   {d.ai_comment && (
                     <p className="text-zinc-600 italic">&ldquo;{d.ai_comment}&rdquo;</p>
@@ -243,6 +266,96 @@ export function DiaryPanel({ userId, diaries, onSaved }: DiaryPanelProps) {
           )}
         </TabsContent>
       </Tabs>
+
+      {editingDiary && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-md rounded-2xl border-2 border-[#434a39] bg-[#fdfaf0] p-5 text-[#2d3324] shadow-xl space-y-3">
+            <h3 className="text-base font-bold">감정 일기 수정</h3>
+            <div className="text-xs">
+              <label className="mb-1 block font-semibold">날짜</label>
+              <input
+                type="date"
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+                className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5"
+              />
+            </div>
+            <div className="text-xs">
+              <label className="mb-1 block font-semibold">일기 내용</label>
+              <textarea
+                rows={4}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                className="w-full rounded-lg border border-zinc-400 bg-white px-2.5 py-1.5"
+              />
+            </div>
+            <div className="space-y-2 rounded-lg border border-zinc-300 bg-white p-3 text-xs">
+              <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reanalyzeWeather}
+                  onChange={(e) => setReanalyzeWeather(e.target.checked)}
+                />
+                <span>AI 날씨 다시 분석하기</span>
+              </label>
+              {!reanalyzeWeather && (
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="text-zinc-600">수동 날씨:</span>
+                  <select
+                    value={editWeather}
+                    onChange={(e) => setEditWeather(e.target.value as DiaryWeather)}
+                    className="rounded border border-zinc-300 bg-[#fbfaf7] px-2 py-1"
+                  >
+                    <option value="sunny">맑음</option>
+                    <option value="cloudy">흐림</option>
+                    <option value="rainy">비</option>
+                    <option value="foggy">안개</option>
+                  </select>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setEditingDiary(null)}
+                disabled={editSaving}
+                className="rounded-lg border border-zinc-400 px-3 py-1.5 text-xs font-semibold"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={editSaving || !editContent.trim()}
+                onClick={async () => {
+                  setEditSaving(true);
+                  try {
+                    const res = await fetch(`/api/diaries/${editingDiary.id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        content: editContent.trim(),
+                        diary_date: editDate,
+                        weather: reanalyzeWeather ? undefined : editWeather,
+                        reanalyze_weather: reanalyzeWeather,
+                      }),
+                    });
+                    if (res.ok) {
+                      const data = await res.json().catch(() => null);
+                      setEditingDiary(null);
+                      onSaved(data?.diary?.weather ?? editWeather);
+                    }
+                  } finally {
+                    setEditSaving(false);
+                  }
+                }}
+                className="rounded-lg bg-[#4d6b2a] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+              >
+                {editSaving ? "저장 중..." : "저장"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

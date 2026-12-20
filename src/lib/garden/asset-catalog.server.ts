@@ -82,7 +82,22 @@ export function collectGardenAssetsFromPublic(
     });
   }
 
-  // 4. 미래 과금 동물 예약 슬롯 (preset.assets에 저장된 미생성 슬롯)
+  // 4. 가계부/목표 보상 동물 (public/household account book)
+  const REWARD_ANIMAL_LABELS: Record<string, string> = {
+    pig: "돼지 (가계부 목표 보상)",
+  };
+  const rewardAnimalsDir = path.join(publicDir, "household account book");
+  for (const file of listPngFiles(rewardAnimalsDir)) {
+    const key = toAssetKey(file);
+    addAsset({
+      key,
+      label: REWARD_ANIMAL_LABELS[key] ?? `${file.replace(/\.[^.]+$/, "")} (목표 보상)`,
+      imagePath: encodeURI(`/household account book/${file}`),
+      kind: "reward_animal",
+    });
+  }
+
+  // 5. 미래 과금 동물 예약 슬롯 (preset.assets에 저장된 미생성 슬롯)
   if (preset?.assets) {
     for (const [key, layout] of Object.entries(preset.assets)) {
       if (!seenKeys.has(key) && layout.kind === "cost_animal") {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { HobbyFlower, LifeGoal, SubGoal } from "@/lib/types/garden";
 import {
@@ -62,6 +62,7 @@ interface GoalHobbySettingsDialogProps {
   hobbyFlowers: HobbyFlower[];
   onSaved: () => void;
   onFlowerPlanted?: (info: { title: string; flowerType: string }) => void;
+  onOpenArchiveAndPlant?: () => void;
 }
 
 export function GoalHobbySettingsDialog({
@@ -73,6 +74,7 @@ export function GoalHobbySettingsDialog({
   hobbyFlowers,
   onSaved,
   onFlowerPlanted,
+  onOpenArchiveAndPlant,
 }: GoalHobbySettingsDialogProps) {
   const supabase = createClient();
 
@@ -97,6 +99,12 @@ export function GoalHobbySettingsDialog({
 
   // AI 분석 상태
   const [analyzing, setAnalyzing] = useState(false);
+  const [confirmDeleteSub, setConfirmDeleteSub] = useState<{
+    id: string;
+    dbId: string;
+    title: string;
+  } | null>(null);
+  const [deletingSub, setDeletingSub] = useState(false);
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [isFallback, setIsFallback] = useState(false);
   const [savingGoal, setSavingGoal] = useState(false);
@@ -108,6 +116,11 @@ export function GoalHobbySettingsDialog({
   const [flowerSlot, setFlowerSlot] = useState("slot-1");
   const [flowerSlotX, setFlowerSlotX] = useState<number>(24);
   const [flowerHours, setFlowerHours] = useState("20");
+  const [editingFlowerId, setEditingFlowerId] = useState<string | null>(null);
+  const [editFlowerTitle, setEditFlowerTitle] = useState("");
+  const [editFlowerType, setEditFlowerType] = useState("daisy");
+  const [editFlowerHours, setEditFlowerHours] = useState("20");
+  const [savingFlowerEdit, setSavingFlowerEdit] = useState(false);
   const [savingFlower, setSavingFlower] = useState(false);
   const [flowerError, setFlowerError] = useState<string | null>(null);
   const slotDragRef = useRef<{ startX: number; origX: number } | null>(null);
@@ -328,6 +341,37 @@ export function GoalHobbySettingsDialog({
     onFlowerPlanted?.({ title: plantedTitle, flowerType: plantedType });
   }
 
+  async function handleUpdateFlower(flower: HobbyFlower) {
+    const trimmed = editFlowerTitle.trim();
+    if (!trimmed) {
+      setFlowerError("취미 이름을 입력해 주세요.");
+      return;
+    }
+    const parsedHours = Math.max(1, Number(editFlowerHours) || 20);
+    const nextProgress = Math.min(
+      100,
+      Math.round((flower.logged_minutes / (parsedHours * 60)) * 100)
+    );
+    setSavingFlowerEdit(true);
+    setFlowerError(null);
+    const { error: updateErr } = await supabase
+      .from("hobby_flowers")
+      .update({
+        title: trimmed,
+        flower_type: editFlowerType,
+        target_hours: parsedHours,
+        progress: nextProgress,
+      })
+      .eq("id", flower.id);
+    setSavingFlowerEdit(false);
+    if (updateErr) {
+      setFlowerError(updateErr.message);
+      return;
+    }
+    setEditingFlowerId(null);
+    onSaved();
+  }
+
   async function handleDeleteFlower(flowerId: string) {
     await supabase
       .from("hobby_flowers")
@@ -359,6 +403,22 @@ export function GoalHobbySettingsDialog({
 
           {/* 탭 1: 인생 목표 & AI 추천 */}
           <TabsContent value="goal" className="mt-4">
+            {lifeGoal && lifeGoal.progress >= 100 && onOpenArchiveAndPlant && (
+              <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#8ba866] bg-[#eef5e3] px-3.5 py-2.5 text-xs text-[#2d4018]">
+                <span>현재 인생 목표 나무가 100% 만개했어요!</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onOpenArchiveAndPlant();
+                  }}
+                  className="h-7 shrink-0 rounded-full bg-[#4d6b2a] px-3 text-xs text-white hover:bg-[#3f5821]"
+                >
+                  만개 나무 보관하고 새 나무 심기
+                </Button>
+              </div>
+            )}
             <form onSubmit={handleSaveGoal} className="space-y-4">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
@@ -536,11 +596,19 @@ export function GoalHobbySettingsDialog({
                           <span className="text-[11px] text-zinc-500">h</span>
                           <button
                             type="button"
-                            onClick={() =>
-                              setSteps((prev) =>
-                                prev.filter((s) => s.id !== step.id)
-                              )
-                            }
+                            onClick={() => {
+                              if (step.dbId) {
+                                setConfirmDeleteSub({
+                                  id: step.id,
+                                  dbId: step.dbId,
+                                  title: step.title,
+                                });
+                              } else {
+                                setSteps((prev) =>
+                                  prev.filter((s) => s.id !== step.id)
+                                );
+                              }
+                            }}
                             className="text-zinc-400 hover:text-red-600 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -705,35 +773,167 @@ export function GoalHobbySettingsDialog({
                   아직 심어진 취미 꽃이 없습니다.
                 </p>
               ) : (
-                hobbyFlowers.map((f) => (
-                  <div
-                    key={f.id}
-                    className="rounded-xl border border-zinc-300 bg-[#fbfaf7] px-3 py-2 flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <span className="font-semibold text-zinc-900">{f.title}</span>
-                      <span className="ml-2 text-zinc-500">
-                        {FLOWER_OPTIONS.find((o) => o.value === f.flower_type)?.label ??
-                          f.flower_type}{" "}
-                        · {f.logged_minutes}분 / {f.target_hours}시간
-                      </span>
-                    </div>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7 text-zinc-500 hover:text-red-600"
-                      onClick={() => handleDeleteFlower(f.id)}
+                hobbyFlowers.map((f) => {
+                  const isEditing = editingFlowerId === f.id;
+                  if (isEditing) {
+                    return (
+                      <div
+                        key={f.id}
+                        className="rounded-xl border border-zinc-900 bg-white p-3 space-y-2 text-xs"
+                      >
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <Input
+                            value={editFlowerTitle}
+                            onChange={(e) => setEditFlowerTitle(e.target.value)}
+                            placeholder="취미 이름"
+                            className="h-8 text-xs sm:col-span-2"
+                          />
+                          <Input
+                            type="number"
+                            min={1}
+                            value={editFlowerHours}
+                            onChange={(e) => setEditFlowerHours(e.target.value)}
+                            placeholder="목표 시간"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <Select
+                            value={editFlowerType}
+                            onValueChange={(v) => {
+                              if (v) setEditFlowerType(v);
+                            }}
+                          >
+                            <SelectTrigger className="h-8 w-32 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {FLOWER_OPTIONS.map((opt) => (
+                                <SelectItem key={opt.value} value={opt.value} className="text-xs">
+                                  {opt.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={savingFlowerEdit}
+                              onClick={() => setEditingFlowerId(null)}
+                              className="h-7 px-2.5 text-[11px]"
+                            >
+                              취소
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={savingFlowerEdit}
+                              onClick={() => handleUpdateFlower(f)}
+                              className="h-7 px-2.5 text-[11px] bg-zinc-900 text-white hover:bg-zinc-800"
+                            >
+                              {savingFlowerEdit ? "저장 중..." : "저장"}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+                  return (
+                    <div
+                      key={f.id}
+                      className="rounded-xl border border-zinc-300 bg-[#fbfaf7] px-3 py-2 flex items-center justify-between text-xs"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                ))
+                      <div>
+                        <span className="font-semibold text-zinc-900">{f.title}</span>
+                        <span className="ml-2 text-zinc-500">
+                          {FLOWER_OPTIONS.find((o) => o.value === f.flower_type)?.label ??
+                            f.flower_type}{" "}
+                          · {f.logged_minutes}분 / {f.target_hours}시간
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-zinc-500 hover:text-zinc-900"
+                          onClick={() => {
+                            setEditingFlowerId(f.id);
+                            setEditFlowerTitle(f.title);
+                            setEditFlowerType(f.flower_type);
+                            setEditFlowerHours(String(f.target_hours));
+                          }}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-zinc-500 hover:text-red-600"
+                          onClick={() => handleDeleteFlower(f.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           </TabsContent>
         </Tabs>
       </DialogContent>
+
+      {confirmDeleteSub && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-4">
+          <div className="w-full max-w-sm rounded-2xl border-2 border-[#434a39] bg-[#fdfaf0] p-5 text-[#2d3324] shadow-xl space-y-3">
+            <h4 className="text-sm font-bold">세부 목표 삭제</h4>
+            <p className="text-xs text-zinc-700">
+              &lsquo;{confirmDeleteSub.title}&rsquo; 세부 목표를 삭제하시겠습니까?
+              <br />
+              연결된 활동 기록도 함께 삭제되며 나무 달성률이 재계산됩니다.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteSub(null)}
+                disabled={deletingSub}
+                className="rounded-lg border border-zinc-400 px-3 py-1.5 text-xs font-semibold"
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                disabled={deletingSub}
+                onClick={async () => {
+                  setDeletingSub(true);
+                  try {
+                    const res = await fetch(
+                      `/api/sub-goals/${confirmDeleteSub.dbId}?ledgerMode=unlink`,
+                      { method: "DELETE" }
+                    );
+                    if (res.ok) {
+                      setSteps((prev) =>
+                        prev.filter((s) => s.id !== confirmDeleteSub.id)
+                      );
+                      setConfirmDeleteSub(null);
+                      onSaved();
+                    }
+                  } finally {
+                    setDeletingSub(false);
+                  }
+                }}
+                className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                {deletingSub ? "삭제 중..." : "삭제"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </Dialog>
   );
 }

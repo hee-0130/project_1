@@ -58,11 +58,25 @@ export async function POST(request: Request) {
       );
     }
 
-    // 1. activity_logs 저장
+    // 1. sub_goal인 경우 상위 life_goal_id 조회 후 activity_logs 스냅샷 저장
+    let snapshotLifeGoalId: string | null = null;
+    let prefetchedSub: Record<string, any> | null = null;
+    if (target_type === "sub_goal") {
+      const { data: sub } = await supabase
+        .from("sub_goals")
+        .select("*")
+        .eq("id", target_id)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      prefetchedSub = sub;
+      snapshotLifeGoalId = sub?.life_goal_id ?? null;
+    }
+
     const { error: logErr } = await supabase.from("activity_logs").insert({
       user_id: user.id,
       target_type,
       target_id,
+      life_goal_id: snapshotLifeGoalId,
       minutes,
       note: note.trim(),
       detected_amount: detectedAmount,
@@ -81,12 +95,7 @@ export async function POST(request: Request) {
 
     // 2. 대상 및 상위 목표 성장률 재계산
     if (target_type === "sub_goal") {
-      const { data: sub } = await supabase
-        .from("sub_goals")
-        .select("*")
-        .eq("id", target_id)
-        .eq("user_id", user.id)
-        .maybeSingle();
+      const sub = prefetchedSub;
 
       if (sub) {
         const nextLogged = sub.logged_minutes + minutes;
@@ -129,6 +138,9 @@ export async function POST(request: Request) {
               logged_minutes: nextGoalLogged,
               progress: nextGoalProgress,
               growth_stage: updatedTreeStage,
+              ...(nextGoalProgress >= 100 && !goal.completed_at
+                ? { completed_at: new Date().toISOString() }
+                : {}),
               ...(detectedAmount && auto_ledger
                 ? { bonus_amount: (goal.bonus_amount ?? 0) + detectedAmount }
                 : {}),
@@ -169,6 +181,7 @@ export async function POST(request: Request) {
         .from("life_goals")
         .select("growth_stage")
         .eq("user_id", user.id)
+        .eq("status", "active")
         .limit(1)
         .maybeSingle();
 

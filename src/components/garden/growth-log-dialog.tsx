@@ -10,11 +10,14 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { getTreeStageByProgress } from "@/lib/garden/assets";
-import type { ActivityLog, HobbyFlower, Ledger } from "@/lib/types/garden";
+import type { ActivityLog, HobbyFlower, Ledger, LifeGoal, SubGoal } from "@/lib/types/garden";
 
 interface GrowthLogDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  lifeGoal?: LifeGoal | null;
+  archivedGoals?: LifeGoal[];
+  allSubGoals?: SubGoal[];
   lifeGoalTitle: string;
   lifeGoalTargetHours: number;
   hobbyFlowers: HobbyFlower[];
@@ -45,6 +48,9 @@ function getFlowerStage(totalMinutes: number, targetHours: number): number {
 export function GrowthLogDialog({
   open,
   onOpenChange,
+  lifeGoal = null,
+  archivedGoals = [],
+  allSubGoals = [],
   lifeGoalTitle,
   lifeGoalTargetHours,
   hobbyFlowers,
@@ -59,6 +65,11 @@ export function GrowthLogDialog({
       (f) => (f as HobbyFlower & { is_planted?: boolean }).is_planted !== false
     );
     const plantedFlowerMap = new Map(plantedFlowers.map((f) => [f.id, f]));
+
+    const allGoalsMap = new Map<string, LifeGoal>();
+    if (lifeGoal) allGoalsMap.set(lifeGoal.id, lifeGoal);
+    for (const ag of archivedGoals) allGoalsMap.set(ag.id, ag);
+    const subGoalMap = new Map(allSubGoals.map((sg) => [sg.id, sg]));
 
     const ledgerByActivityId = new Map<string, Ledger>();
     for (const l of ledgers) {
@@ -75,8 +86,8 @@ export function GrowthLogDialog({
         new Date(a.logged_at).getTime() - new Date(b.logged_at).getTime()
     );
 
-    let cumTreeMinutes = 0;
-    let prevTreeStage = 1;
+    const treeMinutesMap = new Map<string, number>();
+    const treeStageMap = new Map<string, number>();
     const flowerMinutesMap = new Map<string, number>();
     const flowerStageMap = new Map<string, number>();
 
@@ -88,20 +99,33 @@ export function GrowthLogDialog({
       const minutes = log.minutes ?? 0;
 
       if (log.target_type === "sub_goal") {
-        cumTreeMinutes += minutes;
+        const sub = subGoalMap.get(log.target_id);
+        const goal = sub ? allGoalsMap.get(sub.life_goal_id) : undefined;
+        const isBeforeCurrentGoal =
+          !goal &&
+          lifeGoal?.created_at &&
+          new Date(log.logged_at).getTime() < new Date(lifeGoal.created_at).getTime();
+
+        const goalId = goal?.id ?? (isBeforeCurrentGoal ? "archived-unknown" : lifeGoal?.id ?? "current");
+        const targetTitle = goal?.title ?? (isBeforeCurrentGoal ? "이전 나무 기록" : lifeGoalTitle || "인생 목표 나무");
+        const targetHours = goal?.target_hours ?? lifeGoalTargetHours;
+
+        const nextTreeMinutes = (treeMinutesMap.get(goalId) ?? 0) + minutes;
+        treeMinutesMap.set(goalId, nextTreeMinutes);
+        const prevTreeStage = treeStageMap.get(goalId) ?? 1;
         const progress = Math.min(
           100,
-          (cumTreeMinutes / Math.max(1, lifeGoalTargetHours * 60)) * 100
+          (nextTreeMinutes / Math.max(1, targetHours * 60)) * 100
         );
         const nextStage = getTreeStageByProgress(progress);
         const rose = nextStage > prevTreeStage;
-        prevTreeStage = nextStage;
+        treeStageMap.set(goalId, nextStage);
 
         entries.push({
           id: log.id,
           date: log.logged_at,
           kind: "tree",
-          targetName: lifeGoalTitle || "인생 목표 나무",
+          targetName: targetTitle,
           minutes,
           amount,
           note: log.note ?? linkedLedger?.memo,

@@ -39,6 +39,10 @@ export interface LifeGoal {
   bonus_amount: number;
   progress: number;
   growth_stage: GrowthStage;
+  status: "active" | "archived";
+  completed_at: string | null;
+  archived_at: string | null;
+  archive_note_title: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -72,6 +76,10 @@ export interface HobbyFlower {
   bonus_amount: number;
   progress: number;
   growth_stage: GrowthStage;
+  status: "active" | "archived";
+  completed_at: string | null;
+  archived_at: string | null;
+  archive_note_title: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -81,6 +89,7 @@ export interface ActivityLog {
   user_id: string;
   target_type: ActivityTargetType;
   target_id: string;
+  life_goal_id: string | null;
   minutes: number;
   note: string;
   detected_amount: number | null;

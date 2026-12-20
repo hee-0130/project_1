@@ -28,6 +28,7 @@ const REQUIRED_TABLES = [
   "future_letters",
   "admin_messages",
   "garden_layout_presets",
+  "user_animal_layouts",
   "daily_quizzes",
   "user_wallets",
   "shop_animals",
