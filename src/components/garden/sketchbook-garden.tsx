@@ -1098,7 +1098,7 @@ export function SketchbookGarden({
             {activeTab === "garden" && (
               <div
                 ref={stageRef}
-                className="relative w-full h-[540px]"
+                className="relative w-full h-[540px] overflow-hidden"
               >
                 {/* 하늘 날씨 연출 레이어 (pointer-events: none) */}
                 <SkyWeatherLayer weather={currentWeather} />
