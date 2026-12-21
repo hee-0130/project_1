@@ -35,6 +35,31 @@ export function BgmPlayer() {
     }
   }, []);
 
+  // 외부(헤더 컨트롤 등)에서 음소거/볼륨 상태 변경 시 동기화
+  useEffect(() => {
+    const handleMuteChange = (e: Event) => {
+      const customEvent = e as CustomEvent<{ muted: boolean }>;
+      if (typeof customEvent.detail?.muted === "boolean") {
+        setIsMuted(customEvent.detail.muted);
+      }
+    };
+    const handleVolumeSync = (e: Event) => {
+      const customEvent = e as CustomEvent<{ volume: number }>;
+      if (
+        typeof customEvent.detail?.volume === "number" &&
+        !Number.isNaN(customEvent.detail.volume)
+      ) {
+        setVolume(customEvent.detail.volume);
+      }
+    };
+    window.addEventListener("sg-bgm-mute-change", handleMuteChange);
+    window.addEventListener("sg-bgm-volume-change", handleVolumeSync);
+    return () => {
+      window.removeEventListener("sg-bgm-mute-change", handleMuteChange);
+      window.removeEventListener("sg-bgm-volume-change", handleVolumeSync);
+    };
+  }, []);
+
   // 오디오 볼륨 및 음소거 동기화
   useEffect(() => {
     const audio = audioRef.current;
@@ -108,6 +133,7 @@ export function BgmPlayer() {
       } catch {
         // ignore
       }
+      window.dispatchEvent(new CustomEvent("sg-bgm-mute-change", { detail: { muted: next } }));
       return next;
     });
   };
@@ -122,52 +148,15 @@ export function BgmPlayer() {
       } catch {
         // ignore
       }
+      window.dispatchEvent(new CustomEvent("sg-bgm-mute-change", { detail: { muted: false } }));
     }
     try {
       localStorage.setItem(BGM_VOLUME_KEY, String(nextVol));
     } catch {
       // ignore
     }
+    window.dispatchEvent(new CustomEvent("sg-bgm-volume-change", { detail: { volume: nextVol } }));
   };
 
-  if (isLoading || !user) {
-    return <audio ref={audioRef} src="/bgm.mp3" preload="auto" />;
-  }
-
-  const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
-
-  return (
-    <>
-      <audio ref={audioRef} src="/bgm.mp3" preload="auto" />
-      <div
-        className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-full border border-neutral-800/80 bg-[#fbf8f1]/95 px-3 py-1.5 shadow-sm backdrop-blur-sm"
-        aria-label="배경음악 컨트롤"
-      >
-        <button
-          type="button"
-          onClick={toggleMute}
-          title={isMuted ? "음소거 해제" : "음소거"}
-          aria-label={isMuted ? "음소거 해제" : "음소거"}
-          className="flex h-6 w-6 items-center justify-center rounded-full text-neutral-800 transition-colors hover:bg-neutral-200/70"
-        >
-          <VolumeIcon className="h-4 w-4" />
-        </button>
-
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.01}
-          value={isMuted ? 0 : volume}
-          onChange={handleVolumeChange}
-          aria-label="배경음악 볼륨"
-          className="h-1.5 w-20 cursor-pointer accent-neutral-800"
-        />
-
-        <span className="w-8 text-right text-[11px] font-medium tabular-nums text-neutral-700">
-          {isMuted ? "0%" : `${Math.round(volume * 100)}%`}
-        </span>
-      </div>
-    </>
-  );
+  return <audio ref={audioRef} src="/bgm.mp3" preload="auto" />;
 }

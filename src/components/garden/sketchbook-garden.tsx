@@ -37,7 +37,7 @@ import { GardenAssetImage } from "@/components/garden/garden-asset-image";
 import { GoalHobbySettingsDialog } from "@/components/garden/goal-hobby-settings-dialog";
 import { ArchiveAndPlantDialog } from "@/components/garden/archive-and-plant-dialog";
 import { OnboardingTutorialModal } from "@/components/garden/onboarding-tutorial-modal";
-import { HelpCircle } from "lucide-react";
+import { HelpCircle, Volume2, VolumeX } from "lucide-react";
 import { ArchivedTreeNotesDialog } from "@/components/garden/archived-tree-notes-dialog";
 import { WaterActivityDialog } from "@/components/garden/water-activity-dialog";
 import { DiaryPanel } from "@/components/garden/diary-panel";
@@ -471,6 +471,9 @@ export function SketchbookGarden({
           : def;
     });
     setDraftSlotXMap(initial);
+    setUserLayoutSnapshot(
+      Object.fromEntries(Object.entries(userLayoutMap).map(([k, v]) => [k, { ...v }]))
+    );
     setIsDecorateMode(true);
   }
 
@@ -1062,7 +1065,7 @@ export function SketchbookGarden({
               </button>
             </div>
 
-            {/* 우측: 도움말 · 프로필 & 로그아웃 */}
+            {/* 우측: 도움말 · 음소거 · 프로필 & 로그아웃 */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1073,6 +1076,7 @@ export function SketchbookGarden({
               >
                 <HelpCircle className="h-4 w-4" />
               </button>
+              <BgmMuteButton />
               <UserProfilePopover />
               <LogoutButton />
             </div>
@@ -1460,7 +1464,7 @@ export function SketchbookGarden({
 
                 {/* 개미굴 오브젝트 (/animals/ant hill.png, 클릭 시 가계부 탭 이동) */}
                 {(() => {
-                  const antLayout = resolveAssetLayout(layoutPreset, "ant_hill", "ant_hill");
+                  const antLayout = resolveUserLayout("ant_burrow", "ant_hill");
                   return (
                     <button
                       type="button"
@@ -2285,6 +2289,26 @@ export function SketchbookGarden({
                 type="button"
                 disabled={savingUserLayouts}
                 onClick={async () => {
+                  if (selectedDecorateKey) {
+                    setSavingUserLayouts(true);
+                    try {
+                      const res = await fetch(
+                        `/api/garden/animal-layouts?animal_key=${encodeURIComponent(selectedDecorateKey)}`,
+                        { method: "DELETE" }
+                      );
+                      if (res.ok) {
+                        setUserLayoutMap((prev) => {
+                          const next = { ...prev };
+                          delete next[selectedDecorateKey];
+                          return next;
+                        });
+                        router.refresh();
+                      }
+                    } finally {
+                      setSavingUserLayouts(false);
+                    }
+                    return;
+                  }
                   if (!confirm("모든 개인 배치를 관리자 기본 배치로 되돌릴까요?")) return;
                   setSavingUserLayouts(true);
                   try {
@@ -2302,7 +2326,7 @@ export function SketchbookGarden({
                 }}
                 className="rounded-lg border border-red-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-red-700 hover:bg-red-50 cursor-pointer"
               >
-                기본 배치로 되돌리기
+                {selectedDecorateKey ? "선택 항목 기본 배치로 되돌리기" : "기본 배치로 되돌리기"}
               </button>
             </div>
           </div>
@@ -2356,27 +2380,27 @@ export function SketchbookGarden({
                   </div>
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 pt-1">
-                  <label className="flex items-center gap-1.5">
+                  <label className="flex min-w-0 items-center gap-1.5">
                     <span className="w-10 shrink-0 font-semibold">좌우 X</span>
                     <input
                       type="range"
-                      min={-520}
-                      max={520}
-                      step={2}
-                      value={Math.min(520, Math.max(-520, cur.offset_x))}
+                      min={-1200}
+                      max={1200}
+                      step={4}
+                      value={Math.min(1200, Math.max(-1200, cur.offset_x))}
                       onChange={(e) => updateCur({ offset_x: Number(e.target.value) })}
-                      className="flex-1"
+                      className="min-w-0 flex-1"
                     />
                     <input
                       type="number"
-                      min={-600}
-                      max={600}
+                      min={-1200}
+                      max={1200}
                       value={cur.offset_x}
                       onChange={(e) => updateCur({ offset_x: Number(e.target.value) || 0 })}
-                      className="w-14 rounded border border-zinc-400 bg-white px-1 py-0.5"
+                      className="w-14 shrink-0 rounded border border-zinc-400 bg-white px-1 py-0.5"
                     />
                   </label>
-                  <label className="flex items-center gap-1.5">
+                  <label className="flex min-w-0 items-center gap-1.5">
                     <span className="w-10 shrink-0 font-semibold">상하 Y</span>
                     <input
                       type="range"
@@ -2385,7 +2409,7 @@ export function SketchbookGarden({
                       step={2}
                       value={Math.min(380, Math.max(-150, cur.root_sink_px))}
                       onChange={(e) => updateCur({ root_sink_px: Number(e.target.value) })}
-                      className="flex-1"
+                      className="min-w-0 flex-1"
                     />
                     <input
                       type="number"
@@ -2393,10 +2417,10 @@ export function SketchbookGarden({
                       max={390}
                       value={cur.root_sink_px}
                       onChange={(e) => updateCur({ root_sink_px: Number(e.target.value) || 0 })}
-                      className="w-14 rounded border border-zinc-400 bg-white px-1 py-0.5"
+                      className="w-14 shrink-0 rounded border border-zinc-400 bg-white px-1 py-0.5"
                     />
                   </label>
-                  <label className="flex items-center gap-1.5">
+                  <label className="flex min-w-0 items-center gap-1.5">
                     <span className="w-10 shrink-0 font-semibold">크기</span>
                     <input
                       type="range"
@@ -2405,7 +2429,7 @@ export function SketchbookGarden({
                       step={0.05}
                       value={Math.min(3.0, Math.max(0.3, cur.scale))}
                       onChange={(e) => updateCur({ scale: Number(e.target.value) })}
-                      className="flex-1"
+                      className="min-w-0 flex-1"
                     />
                     <input
                       type="number"
@@ -2414,7 +2438,7 @@ export function SketchbookGarden({
                       step={0.05}
                       value={cur.scale}
                       onChange={(e) => updateCur({ scale: Number(e.target.value) || 1 })}
-                      className="w-14 rounded border border-zinc-400 bg-white px-1 py-0.5"
+                      className="w-14 shrink-0 rounded border border-zinc-400 bg-white px-1 py-0.5"
                     />
                   </label>
                 </div>
@@ -2855,6 +2879,113 @@ export function SketchbookGarden({
           );
           setArrivalQueue((prev) => prev.slice(1));
         }}
+      />
+    </div>
+  );
+}
+
+/** 헤더 프로필 버튼 옆 BGM 음소거 및 볼륨 조절 컨트롤 */
+function BgmMuteButton() {
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(0.4);
+
+  useEffect(() => {
+    try {
+      setIsMuted(localStorage.getItem("sg_bgm_muted") === "true");
+      const savedVol = localStorage.getItem("sg_bgm_volume");
+      if (savedVol !== null) {
+        const parsed = Number(savedVol);
+        if (!Number.isNaN(parsed) && parsed >= 0 && parsed <= 1) {
+          setVolume(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const handleMuteChange = (e: Event) => {
+      const customEvent = e as CustomEvent<{ muted: boolean }>;
+      if (typeof customEvent.detail?.muted === "boolean") {
+        setIsMuted(customEvent.detail.muted);
+      }
+    };
+    const handleVolumeSync = (e: Event) => {
+      const customEvent = e as CustomEvent<{ volume: number }>;
+      if (
+        typeof customEvent.detail?.volume === "number" &&
+        !Number.isNaN(customEvent.detail.volume)
+      ) {
+        setVolume(customEvent.detail.volume);
+      }
+    };
+
+    window.addEventListener("sg-bgm-mute-change", handleMuteChange);
+    window.addEventListener("sg-bgm-volume-change", handleVolumeSync);
+    return () => {
+      window.removeEventListener("sg-bgm-mute-change", handleMuteChange);
+      window.removeEventListener("sg-bgm-volume-change", handleVolumeSync);
+    };
+  }, []);
+
+  const toggleMute = () => {
+    const next = !isMuted;
+    setIsMuted(next);
+    try {
+      localStorage.setItem("sg_bgm_muted", String(next));
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent("sg-bgm-mute-change", { detail: { muted: next } }));
+  };
+
+  const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const nextVol = Number(e.target.value);
+    setVolume(nextVol);
+    if (nextVol > 0 && isMuted) {
+      setIsMuted(false);
+      try {
+        localStorage.setItem("sg_bgm_muted", "false");
+      } catch {
+        // ignore
+      }
+      window.dispatchEvent(new CustomEvent("sg-bgm-mute-change", { detail: { muted: false } }));
+    }
+    try {
+      localStorage.setItem("sg_bgm_volume", String(nextVol));
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent("sg-bgm-volume-change", { detail: { volume: nextVol } }));
+  };
+
+  return (
+    <div
+      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-zinc-300 bg-[#fbfaf7] px-2.5 text-zinc-700"
+      aria-label="배경음악 컨트롤"
+    >
+      <button
+        type="button"
+        onClick={toggleMute}
+        title={isMuted || volume === 0 ? "배경음악 음소거 해제" : "배경음악 음소거"}
+        aria-label={isMuted || volume === 0 ? "배경음악 음소거 해제" : "배경음악 음소거"}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-700 hover:text-zinc-900 transition cursor-pointer"
+      >
+        {isMuted || volume === 0 ? (
+          <VolumeX className="h-4 w-4" />
+        ) : (
+          <Volume2 className="h-4 w-4" />
+        )}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.01}
+        value={isMuted ? 0 : volume}
+        onChange={handleVolumeChange}
+        aria-label="배경음악 볼륨 조절"
+        title={`볼륨 ${Math.round((isMuted ? 0 : volume) * 100)}%`}
+        className="h-1 w-14 sm:w-16 cursor-pointer accent-zinc-800"
       />
     </div>
   );
