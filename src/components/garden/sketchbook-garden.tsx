@@ -928,6 +928,8 @@ export function SketchbookGarden({
     const fallbackKey: Parameters<typeof resolveAssetLayout>[2] =
       key === "sign" || key === "little_bird" || key === "mailbox"
         ? key
+        : key === "ant_burrow"
+        ? "ant_hill"
         : ownedShopAnimals.some((a) => normalizeAssetKey(a.animal_code) === key)
         ? "cost_animal"
         : "animal";

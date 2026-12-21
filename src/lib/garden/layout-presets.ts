@@ -207,11 +207,13 @@ export function mergeGardenLayoutPreset(raw: unknown): GardenLayoutPreset {
 }
 
 export function normalizeAssetKey(rawKey: string): string {
-  return rawKey
+  const normalized = rawKey
     .replace(/\.[^.]+$/, "")
     .trim()
     .toLowerCase()
     .replace(/\s+/g, "_");
+  if (normalized === "ant_burrow") return "ant_hill";
+  return normalized;
 }
 
 export function resolveAssetLayout(
