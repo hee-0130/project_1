@@ -59,6 +59,7 @@ export function LedgerPanel({
   const [memo, setMemo] = useState("");
   const [linkedType, setLinkedType] = useState<LedgerLinkedType>("none");
   const [linkedId, setLinkedId] = useState("");
+  const [generalTag, setGeneralTag] = useState("");
   const [saving, setSaving] = useState(false);
   const [savingsTargetInput, setSavingsTargetInput] = useState("100000");
   const [savingsState, setSavingsState] = useState<{
@@ -166,6 +167,7 @@ export function LedgerPanel({
     setMemo("");
     setLinkedType("none");
     setLinkedId("");
+    setGeneralTag("");
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -174,12 +176,19 @@ export function LedgerPanel({
     if (!Number.isFinite(num) || num <= 0) return;
 
     setSaving(true);
+    const trimmedMemo = memo.trim();
+    const taggedMemo =
+      linkedType === "none" && generalTag && !trimmedMemo.startsWith(`[${generalTag}]`)
+        ? trimmedMemo
+          ? `[${generalTag}] ${trimmedMemo}`
+          : `[${generalTag}]`
+        : trimmedMemo;
     const payload = {
       flow_type: flowType,
       category,
       amount: Math.round(num),
       spent_at: spentAt,
-      memo: memo.trim(),
+      memo: taggedMemo,
       linked_type: linkedType,
       linked_id: linkedType === "none" ? null : linkedId || null,
     };
@@ -476,29 +485,7 @@ export function LedgerPanel({
                     style={{ width: `${budgetPct}%` }}
                   />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-1">
-                    {(
-                      [
-                        ["all", "전체"],
-                        ["saving", "저금 기여만 보기"],
-                        ["fixed", "고정비/구독"],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setLedgerFilter(key)}
-                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold cursor-pointer ${
-                          ledgerFilter === key
-                            ? "border-zinc-800 bg-zinc-800 text-white"
-                            : "border-zinc-300 bg-white text-zinc-700"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
+                <div className="flex justify-end pt-1">
                   <span className="text-[10px] text-zinc-500">
                     저금 기록 {savingCount}회
                   </span>
@@ -699,7 +686,26 @@ export function LedgerPanel({
           <Select
             value={category}
             onValueChange={(v) => {
-              if (v) setCategory(v as LedgerCategory);
+              if (!v) return;
+              const nextCat = v as LedgerCategory;
+              setCategory(nextCat);
+              if (nextCat === "goal") {
+                if (subGoals.length > 0) {
+                  setLinkedType("sub_goal");
+                  setLinkedId(subGoals[0].id);
+                } else if (lifeGoal) {
+                  setLinkedType("life_goal");
+                  setLinkedId(lifeGoal.id);
+                }
+              } else if (nextCat === "hobby") {
+                if (hobbyFlowers.length > 0) {
+                  setLinkedType("hobby_flower");
+                  setLinkedId(hobbyFlowers[0].id);
+                }
+              } else {
+                setLinkedType("none");
+                setLinkedId("");
+              }
             }}
           >
             <SelectTrigger className="h-8 text-xs border-zinc-800 bg-white">
@@ -767,6 +773,72 @@ export function LedgerPanel({
               )}
             </SelectContent>
           </Select>
+
+          {linkedType === "sub_goal" && subGoals.length > 0 && (
+            <Select
+              value={linkedId || subGoals[0].id}
+              onValueChange={(v) => {
+                if (v) setLinkedId(v);
+              }}
+            >
+              <SelectTrigger className="h-8 w-44 text-xs border-zinc-800 bg-white">
+                <SelectValue>
+                  {subGoals.find((g) => g.id === (linkedId || subGoals[0].id))?.title ?? "세부 목표 선택"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {subGoals.map((g) => (
+                  <SelectItem key={g.id} value={g.id}>
+                    {g.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {linkedType === "hobby_flower" && hobbyFlowers.length > 0 && (
+            <Select
+              value={linkedId || hobbyFlowers[0].id}
+              onValueChange={(v) => {
+                if (v) setLinkedId(v);
+              }}
+            >
+              <SelectTrigger className="h-8 w-44 text-xs border-zinc-800 bg-white">
+                <SelectValue>
+                  {hobbyFlowers.find((f) => f.id === (linkedId || hobbyFlowers[0].id))?.title ?? "취미 선택"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {hobbyFlowers.map((f) => (
+                  <SelectItem key={f.id} value={f.id}>
+                    {f.title}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+
+          {linkedType === "none" && (
+            <Select
+              value={generalTag || "none"}
+              onValueChange={(v) => {
+                if (v) setGeneralTag(v === "none" ? "" : v);
+              }}
+            >
+              <SelectTrigger className="h-8 w-36 text-xs border-zinc-800 bg-white">
+                <SelectValue>{generalTag || "일반 분류 선택"}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">일반 분류 없음</SelectItem>
+                <SelectItem value="고정비/구독">고정비/구독</SelectItem>
+                <SelectItem value="저금">저금</SelectItem>
+                <SelectItem value="쇼핑">쇼핑</SelectItem>
+                <SelectItem value="생활비">생활비</SelectItem>
+                <SelectItem value="식비">식비</SelectItem>
+                <SelectItem value="기타">기타</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
 
           <Input
             value={memo}
